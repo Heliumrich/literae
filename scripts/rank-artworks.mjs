@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { deepZoomKeyPattern } from './art-media-paths.mjs';
 import { leadingArtists, selectionGroups } from './art-selection-groups.mjs';
+import { firstRoundPicks } from './art-selection-first-round.mjs';
 
 const artworkFields = 'id,artist,slug,sort,status,deep_zoom_key,date_created,title_french,title_original,title_english';
 const artistFields = 'id,slug,name,birth_year,death_year,tags';
@@ -94,6 +95,24 @@ function groupOtherArtist(artist) {
   return { group: movement || period, year: year ?? Infinity };
 }
 
+function applyFirstRoundPicks(slots, listed) {
+  for (const [slug, picks] of Object.entries(firstRoundPicks)) {
+    const artist = listed.get(slug);
+    if (!artist) throw new Error(`Artiste sélectionné introuvable dans le catalogue : ${slug}.`);
+    const artistSlots = slots.filter(slot => slot.artist === artist);
+    const firstRound = artistSlots.filter(slot => slot.round === 1);
+    if (picks.length > firstRound.length || new Set(picks).size !== picks.length) {
+      throw new Error(`Choix du premier tour en double ou trop nombreux pour ${slug}.`);
+    }
+    for (const [index, workSlug] of picks.entries()) {
+      const source = artistSlots.find(slot => slot.work.slug === workSlug);
+      if (!source) throw new Error(`Œuvre visible introuvable pour ${slug} : ${workSlug}.`);
+      const target = firstRound[index];
+      [target.work, source.work] = [source.work, target.work];
+    }
+  }
+}
+
 function createPlan(base, artworks, artists) {
   validateArtworkRanks(artworks);
   const catalog = new Map();
@@ -133,31 +152,32 @@ function createPlan(base, artworks, artists) {
     ...others.sort((a, b) => byText(a.group, b.group) || a.year - b.year || byText(a.name, b.name)),
   ];
 
-  const rows = [];
-  function add(work, round, artist, group, tier) {
-    rows.push({
-      id: work.id,
-      before: work.sort,
-      after: rows.length + 1,
-      round,
-      group,
-      tier,
-      artist,
-      slug: work.slug || '',
-      title: work.title_french || work.title_original || work.title_english || work.slug || work.id,
-    });
-  }
+  const slots = [];
   let active = roster;
   for (let round = 1; active.length; round++) {
-    for (const { name, group, tier, works } of active) {
-      const quota = tier === 'autres' ? 1 : round === 1 ? 2 : 4;
-      for (const work of works.splice(0, quota)) add(work, round, name, group, tier);
+    for (const artist of active) {
+      const quota = artist.tier === 'autres' ? 1 : round === 1 ? 2 : 4;
+      for (const work of artist.works.splice(0, quota)) slots.push({ work, round, artist });
     }
     active = active.filter(artist => artist.works.length);
   }
+  applyFirstRoundPicks(slots, listed);
+
   for (const work of hidden) {
-    add(work, null, artistsById.get(work.artist)?.name ?? 'Sans attribution', '', 'hors catalogue');
+    const name = artistsById.get(work.artist)?.name ?? 'Sans attribution';
+    slots.push({ work, round: null, artist: { name, group: '', tier: 'hors catalogue' } });
   }
+  const rows = slots.map(({ work, round, artist }, index) => ({
+    id: work.id,
+    before: work.sort,
+    after: index + 1,
+    round,
+    group: artist.group,
+    tier: artist.tier,
+    artist: artist.name,
+    slug: work.slug || '',
+    title: work.title_french || work.title_original || work.title_english || work.slug || work.id,
+  }));
   return {
     version: 1, base, createdAt: new Date().toISOString(),
     missing: [...curated.keys()].filter(slug => !listed.has(slug)),

@@ -8,6 +8,8 @@ Pour chaque artiste, le script reprend l’ordre manuel existant. Les œuvres sa
 
 ## Exécution
 
+Pour choisir les œuvres d’ouverture d’un artiste sélectionné, modifier [art-selection-first-round.mjs](../scripts/art-selection-first-round.mjs). Sous le slug de l’artiste, indiquer jusqu’à deux slugs d’œuvres dans l’ordre voulu, puis générer un nouvel aperçu. Le slug d’une œuvre est le dernier segment de son URL publique. Après le calcul des tours, le script échange les places entre les œuvres du même artiste. Une fiche introuvable ou hors catalogue bloque le calcul du plan.
+
 Depuis la racine du dépôt, avec la version de Node.js indiquée dans `.nvmrc`. Injecter `DIRECTUS_TOKEN` via les secrets ou l’environnement de la session. Le compte doit pouvoir lire toutes les œuvres et leurs artistes, y compris les œuvres hors catalogue. L’application et la restauration exigent aussi le droit de modifier `artworks.sort`. L’URL par défaut est `https://api.literae.ch`. En environnement cloud avec un proxy HTTP(S), activer sa prise en charge dans Node.js avec `NODE_USE_ENV_PROXY=1`.
 
 ```bash
