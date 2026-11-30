@@ -995,5 +995,28 @@
       ]
     },
     "source_evidence": "Paris, A. Soirat, 1886"
+  },
+  {
+    "book_id": "6fb05aa0-112f-4cdf-a294-2776b98c1e95",
+    "title": "La Douleur",
+    "author": "Antoine Blanc de Saint-Bonnet",
+    "credit": "",
+    "origin_label": "Première publication",
+    "origin_date": "1849",
+    "publisher": "Paris, Maison de la Bonne Presse",
+    "edition_date": "1911",
+    "notice_paragraphs": [
+      "Première publication : 1849.",
+      "Édition transcrite : Paris, Maison de la Bonne Presse, 1911."
+    ],
+    "notice_paths": {
+      "web": ["OPS/c0_La_Douleur__Blanc_de_Saint_Bonnet_.xhtml"],
+      "download": ["OPS/c0_La_Douleur__Blanc_de_Saint_Bonnet_.xhtml"]
+    },
+    "remove_pages": {
+      "web": ["OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"],
+      "download": ["OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"]
+    },
+    "source_evidence": "https://fr.wikisource.org/wiki/La_Douleur_(Blanc_de_Saint-Bonnet)"
   }
 ]

@@ -21,10 +21,20 @@ Consult these guides before working on related tasks:
 - [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
 - [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
 
-## Library assets
+## Bibliothèque et EPUB
 
-- Active EPUBs and book covers use Directus `local` storage. Gallery pyramids use a dedicated private S3 bucket and the `/art-media/` relay. See [the gallery procedure](docs/ART-DEEP-ZOOM.md).
-- Send the multipart `storage=local` field before the file. Uploads and migrations must be sequential; do not blindly retry an interrupted transfer on the same UUID.
-- A content change gets a new EPUB UUID. Moving identical bytes between storages preserves the UUID and storage filename.
-- Throttle S3 cleanup and check both collection references and live prerendered pages before deleting old files. CMS references alone are insufficient until the VPS has rebuilt.
-- See [the local storage procedure](docs/DIRECTUS-LOCAL-LIBRARY.md) and [publication rules](docs/EPUB-ASSET-PUBLICATION.md).
+### Ouvrages courants
+
+- Suivre le [parcours de préparation et de publication](docs/EPUB-WORKFLOW.md). Vérifier le texte, la navigation, les appels de notes et les crédits d’un export avec la source avant de le traiter.
+- Préparer une édition web avec les notes en surimpression et une édition pour liseuse avec ses notes et retours ordinaires. Utiliser le [format commun des notes](docs/EPUB-NOTES.md) et les [couvertures de la bibliothèque](docs/EPUB-COVERS.md).
+- Publier dans Directus sur `local`. Les deux relations du livre suivent le même ordre et les deux fichiers indiquent l’UUID de leur correspondant. Voir les [règles de publication](docs/EPUB-ASSET-PUBLICATION.md) et la [procédure de stockage local](docs/DIRECTUS-LOCAL-LIBRARY.md).
+
+### Bibles
+
+- Appliquer la préparation EPUB commune, puis contrôler la répartition des notes par chapitre biblique, le sommaire et les livres canoniques de l’édition. Voir les [contrôles propres aux Bibles](docs/EPUB-WORKFLOW.md#bibles).
+- Si une traduction ou son découpage change, vérifier le profil de lecture et la concordance avec le comparateur. Le profil utilise l’UUID du livre et les signets utilisent l’UUID du fichier EPUB web. Voir les [conventions de références bibliques](docs/EPUB-NOTES.md#conventions-profils-et-concordance).
+
+## Galerie Deep Zoom
+
+- Les pyramides utilisent un bucket S3 privé dédié et le relais `/art-media/`. Voir la [procédure galerie](docs/ART-DEEP-ZOOM.md).
+- Limiter le débit des suppressions sur S3 et vérifier les références dans Directus et sur les pages prérendues servies en production avant de retirer des fichiers.
