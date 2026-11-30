@@ -103,6 +103,8 @@ Les œuvres liées à une pyramide Deep Zoom utilisent des vignettes WebP et la 
 
 Le catalogue des œuvres propose deux vues statiques : `/oeuvres/selection` (champ entier Directus `artworks.sort` croissant, œuvres non classées à la suite) et `/oeuvres/nouveautes` (date d’ajout décroissante). `/oeuvres` utilise la sélection par défaut. Un changement de tri conserve recherche et tags, et revient à la première page. Le même tri est appliqué au build et aux résultats filtrés avant pagination. Toutes ces variantes ont `/oeuvres` comme canonique ; seul ce dernier figure dans le sitemap. Les vignettes présentent l’œuvre entière dans un cadre carré.
 
+Le [guide de la sélection](docs/ART-SELECTION.md) décrit les groupes d’artistes, le recalcul des rangs dans Directus et leur restauration.
+
 `ArtSelection.astro` partage les œuvres choisies qui disposent d’une pyramide entre l’accueil principal et l’accueil d’art. Le lien « Voir notre sélection » ouvre le catalogue dans l’ordre manuel. Un changement d’ordre dans Directus nécessite un rebuild, comme les autres contenus du CMS.
 
 La visionneuse propose les boutons de zoom, la molette, le pincement tactile et le déplacement par glissement. Le pourcentage se réfère aux dimensions du descripteur Deep Zoom. Les listes utilisent deux bandeaux suivant le thème. La fiche d’une œuvre conserve des commandes flottantes et toute la surface pour l’image.
