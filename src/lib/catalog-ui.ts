@@ -87,18 +87,39 @@ export function markActiveButtons(selector: string, dataKey: string, current: st
   });
 }
 
-export function renderPager(pager: HTMLElement | null, pages: number, page: number, href?: (page: number) => string) {
-  if (!pager) return;
-  if (pages <= 1) {
-    pager.innerHTML = "";
-    return;
-  }
-  pager.innerHTML = Array.from({ length: pages }, (_, i) => {
-    const n = i + 1;
+export function pagerHtml(pages: number, page: number, href?: (page: number) => string, showJump = true) {
+  if (pages <= 1) return "";
+  const start = pages <= 7 ? 2 : Math.max(2, page - 2);
+  const end = pages <= 7 ? pages - 1 : Math.min(pages - 1, page + 2);
+  const numbers = [1, ...Array.from({ length: end - start + 1 }, (_, i) => start + i), pages];
+  const links = numbers.map((n, index) => {
     const current = n === page;
-    if (href) return `<a href="${escapeHtml(href(n))}" class="catalog-page ${current ? "is-active" : ""}" aria-label="Page ${n}"${current ? ' aria-current="page"' : ''}>${n}</a>`;
-    return `<button type="button" data-page="${n}" class="catalog-page ${current ? "is-active" : ""}" aria-current="${current ? "page" : "false"}">${n}</button>`;
+    const gap = index > 0 && numbers[index - 1] + 1 < n
+      ? '<span class="catalog-page-gap" aria-hidden="true">…</span>' : "";
+    const attrs = `class="catalog-page" aria-label="Page ${n}"${current ? ' aria-current="page"' : ''}`;
+    const control = href
+      ? `<a href="${escapeHtml(href(n))}" ${attrs}>${n}</a>`
+      : `<button type="button" data-page="${n}" ${attrs}>${n}</button>`;
+    return gap + control;
   }).join("");
+  return `<div class="catalog-page-links">${links}</div>
+    <form class="catalog-page-jump"${showJump ? "" : " hidden"}>
+      <label>Aller à la page <input type="number" name="page" inputmode="numeric" min="1" max="${pages}" step="1" required></label>
+      <button type="submit">Aller</button>
+    </form>`;
+}
+
+export function renderPager(pager: HTMLElement | null, pages: number, page: number, href?: (page: number) => string) {
+  if (pager) pager.innerHTML = pagerHtml(pages, page, href);
+}
+
+export function bindPageJump(pager: HTMLElement | null, onPage: (page: number) => void) {
+  pager?.addEventListener("submit", (event) => {
+    if (!(event.target instanceof HTMLFormElement) || !event.target.matches(".catalog-page-jump")) return;
+    event.preventDefault();
+    const input = event.target.querySelector<HTMLInputElement>("input[name=page]");
+    if (input?.reportValidity()) onPage(input.valueAsNumber);
+  });
 }
 
 export function updateFilterStatus(
@@ -191,9 +212,16 @@ export function bindCatalogChrome(opts: {
     window.clearTimeout(timer);
     timer = window.setTimeout(opts.onResetPage, 120);
   });
+  const goToPage = (page: number) => {
+    opts.onPage(page);
+    const grid = document.getElementById("catalog-grid");
+    grid?.setAttribute("tabindex", "-1");
+    grid?.focus({ preventScroll: true });
+  };
+  bindPageJump(opts.pager, goToPage);
   opts.pager?.addEventListener("click", (event) => {
     const btn = (event.target as HTMLElement).closest("[data-page]") as HTMLElement | null;
     if (!btn) return;
-    opts.onPage(Number(btn.dataset.page));
+    goToPage(Number(btn.dataset.page));
   });
 }

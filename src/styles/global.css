@@ -967,29 +967,99 @@
   color: var(--text-muted);
 }
 
-.catalog-pager {
+.catalog-pager:not(:empty) {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  margin-top: 4rem;
+  gap: 0.75rem 1.5rem;
+  margin-top: clamp(2rem, 5vw, 4rem);
+  color: var(--text-muted);
+  font-family: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
 }
 
 .catalog-page {
   display: grid;
-  min-width: 2.25rem;
-  height: 2.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   place-items: center;
-  border: 1px solid transparent;
-  color: var(--text-subtle);
-  font-family: var(--type-ui);
-  font-size: 0.72rem;
+  padding-inline: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.875rem;
 }
 
 .catalog-page:hover,
-.catalog-page.is-active {
-  border-color: var(--border);
+.catalog-page-jump button:hover {
+  background: var(--bg-secondary);
   color: var(--text);
+}
+
+.catalog-page[aria-current="page"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 650;
+}
+
+.catalog-page-gap {
+  width: 0.9rem;
+  text-align: center;
+}
+
+.catalog-page-jump,
+.catalog-page-jump label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.catalog-page-jump[hidden] {
+  display: none;
+}
+
+.catalog-page-jump label,
+.catalog-page-jump button {
+  font-size: 0.875rem;
+}
+
+.catalog-page-jump input,
+.catalog-page-jump button {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.catalog-page-jump input {
+  width: 3.75rem;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.catalog-page-jump button {
+  min-width: 2.75rem;
+}
+
+@media (max-width: 640px) {
+  .catalog-pager:not(:empty) {
+    flex-direction: column;
+  }
+
+  .catalog-page {
+    min-width: 2rem;
+  }
 }
 
 .type-filter-row {

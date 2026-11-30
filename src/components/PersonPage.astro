@@ -9,7 +9,8 @@ import BookCard from './books/BookCard.astro';
 import { MAIN_BASE } from '../lib/site-links';
 import type { LibraryBook } from '../lib/books';
 import { fileIdOf, getAssetURL, getArtworkTitle, looksLikeHtml } from '../lib/directus';
-import { parsePersonTypes, personTypeLabel } from '../lib/people';
+import { parsePersonTypes, personTypeLabel, personWorksPageHref } from '../lib/people';
+import { pagerHtml } from '../lib/catalog-ui';
 import { isDoreArtwork } from '../lib/artworks';
 import { PERSON_WORKS_PER_PAGE } from '../lib/person-pages';
 
@@ -25,7 +26,6 @@ const galleryItems = createdWorks.map(work => ({
   preview: work.media.preview, dzi: work.media.dzi,
   epic: isDoreArtwork(work),
 }));
-const pageHref = (number: number) => `/personalites/${person.slug}${number > 1 ? `/page/${number}` : ''}#created-collection`;
 const photoSrc = getAssetURL(fileIdOf(person.photo), "medium");
 const photoLarge = getAssetURL(fileIdOf(person.photo), "large");
 const types = parsePersonTypes(person.type);
@@ -126,12 +126,8 @@ const dates =
                 <ArtworkCard work={work} index={index} />
               ))}
             </div>
-            {pages > 1 && <nav class="catalog-pager" aria-label="Pagination des œuvres">
-              {Array.from({ length: pages }, (_, index) => index + 1).map(number => (
-                <a href={pageHref(number)} class:list={['catalog-page', { 'is-active': number === page }]}
-                  aria-label={`Page ${number}`} aria-current={number === page ? 'page' : undefined}>{number}</a>
-              ))}
-            </nav>}
+            {pages > 1 && <nav class="catalog-pager" aria-label="Pagination des œuvres" data-person-pager={person.slug}
+              set:html={pagerHtml(pages, page, number => personWorksPageHref(person.slug, number), false)} />}
           </div>
         </section>
       )
@@ -170,6 +166,18 @@ const dates =
     )}
   </main>
 </BaseLayout>
+
+<script>
+  import { bindPageJump } from '../lib/catalog-ui';
+  import { personWorksPageHref } from '../lib/people';
+
+  const pager = document.querySelector<HTMLElement>('[data-person-pager]');
+  const slug = pager?.dataset.personPager;
+  if (pager && slug) {
+    bindPageJump(pager, page => location.assign(personWorksPageHref(slug, page)));
+    pager.querySelector('.catalog-page-jump')?.removeAttribute('hidden');
+  }
+</script>
 
 <style>
   main {

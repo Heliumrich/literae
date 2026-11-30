@@ -85,6 +85,39 @@ test('la barre de recherche, le tri et le filtre restent utilisables jusqu’à 
   await expect(page.locator('#tag-panel')).toBeVisible();
 });
 
+test('33 pages tiennent dans une pagination compacte avec accès direct', async ({ page }) => {
+  const items = Array.from({ length: PAGE_SIZE * 33 }, (_, i) => ({
+    slug: `test-${i}`, href: `/oeuvres/test-${i}`, title: `Essai ${i}`,
+    sort: i, thumb: null, tags: [], haystack: `essai ${i}`,
+  }));
+  await page.route('**/oeuvres.json', route => route.fulfill({ json: { items } }));
+  await page.goto('/oeuvres/selection?q=essai&p=5');
+  const pager = page.getByRole('navigation', { name: 'Pagination', exact: true });
+  const numbers = pager.locator('.catalog-page-links');
+  await expect(numbers).toHaveText('1…34567…33');
+  await expect(pager.locator('[aria-current=page]')).toHaveText('5');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const buttons = await numbers.getByRole('button').evaluateAll(nodes =>
+      nodes.map(node => node.getBoundingClientRect().toJSON()));
+    expect(buttons.every(rect => rect.top === buttons[0].top && rect.left >= 0 && rect.right <= width)).toBe(true);
+  }
+  const jump = pager.getByRole('spinbutton', { name: 'Aller à la page' });
+  await jump.fill('34');
+  await jump.press('Enter');
+  await expect(pager.locator('[aria-current=page]')).toHaveText('5');
+  await jump.fill('33');
+  await jump.press('Enter');
+  await expect(page).toHaveURL(/\?q=essai&p=33$/);
+  await expect(numbers).toHaveText('1…313233');
+  await expect(pager.locator('[aria-current=page]')).toHaveText('33');
+  await expect(page.locator('#catalog-grid')).toBeFocused();
+  await pager.getByRole('button', { name: 'Page 1', exact: true }).click();
+  await expect(numbers).toHaveText('123…33');
+  await page.locator('#catalog-search').fill('Essai 1320');
+  await expect(pager).toBeEmpty();
+});
+
 test('les rangs manuels restent prioritaires après filtrage, indépendamment des dates', async ({ page, request }) => {
   const { items }: { items: CatalogItem[] } = await (await request.get('/oeuvres.json')).json();
   const fixtures = items.slice(0, 3).map((item, index) => ({

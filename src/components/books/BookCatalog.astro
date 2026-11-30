@@ -6,6 +6,7 @@ import BookCard from '../books/BookCard.astro';
 import { bookItem, bookPagePath, type BookOrder, type LibraryBook } from '../../lib/books';
 import { fetchBooks } from '../../lib/books-server';
 import { PAGE_SIZE } from '../../lib/catalog';
+import { pagerHtml } from '../../lib/catalog-ui';
 interface Props { books?: LibraryBook[]; currentPage?: number; order?: BookOrder }
 const { books: preloaded, currentPage = 1, order } = Astro.props;
 const books = preloaded ?? await fetchBooks(order);
@@ -34,12 +35,8 @@ const tags = [...new Set(books.flatMap(book => book.tags))].sort((a, b) => a.loc
         <p id="catalog-status" class="catalog-status" aria-live="polite">{books.length} ouvrage{books.length > 1 ? 's' : ''}</p>
         <p id="catalog-empty" class:list={['catalog-empty', { hidden: books.length > 0 }]}>La bibliothèque s’enrichira au fil des lectures.</p>
         <div id="catalog-grid" class="book-grid" data-ssr="1" data-page={currentPage} data-order={order}>{visible.map((book, i) => <BookCard book={book} eager={i < 8} />)}</div>
-        <nav id="catalog-pager" class="catalog-pager" aria-label="Pagination">
-          {pages > 1 && Array.from({ length: pages }, (_, i) => i + 1).map(page =>
-            <a href={bookPagePath(page, order)} class:list={['catalog-page', { 'is-active': page === currentPage }]}
-              aria-label={`Page ${page}`} aria-current={page === currentPage ? 'page' : undefined}>{page}</a>
-          )}
-        </nav>
+        <nav id="catalog-pager" class="catalog-pager" aria-label="Pagination"
+          set:html={pagerHtml(pages, currentPage, page => bookPagePath(page, order), false)} />
         <script id="book-catalog-data" type="application/json" set:html={catalogue} />
         <noscript><p>Activez JavaScript pour filtrer la bibliothèque.</p></noscript>
       </div>

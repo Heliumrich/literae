@@ -60,7 +60,11 @@ test('dernière page et petites collections ont le bon nombre de cartes', async 
   const count = await galleryCount(page);
   test.skip(!count, 'Aucune pyramide de Doré dans ce build.');
   const last = Math.ceil(count / 20);
-  if (last > 1) await section.getByRole('link', { name: `Page ${last}`, exact: true }).click();
+  if (last > 1) {
+    await section.getByRole('spinbutton', { name: 'Aller à la page' }).fill(String(last));
+    await section.getByRole('button', { name: 'Aller', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${PERSON}/page/${last}#created-collection$`));
+  }
   await expect(section.locator('.artwork-card')).toHaveCount(count - (last - 1) * 20);
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
