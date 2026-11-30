@@ -26,6 +26,19 @@ Dans la paire publique des [Confessions, traduction Moreau](https://literae.ch/s
 
 L’ouvrage d’Antoine Blanc de Saint-Bonnet, publié pour la première fois en 1849, reprend la transcription Wikisource de l’édition parisienne de 1911. [`repair-la-douleur-epub.py`](../scripts/repair-la-douleur-epub.py) corrige cet export précis avant la préparation commune. La comparaison avec le fac-similé et la transcription a permis d’identifier quatre marqueurs de continuation ajoutés par WSExport aux chapitres IV, V et dans l’appendice. Le script garde les véritables rappels d’une même note et réunit deux phrases coupées par un saut de page. L’avis bibliographique remplace le sommaire automatique de début de volume et la table imprimée finale est retirée des deux variantes. La navigation EPUB 3 et le NCX donnent accès aux trente chapitres, aux textes liminaires, à l’épilogue, à l’appendice et aux crédits. La variante web répartit les 22 notes de l’ouvrage et les quatre notes de crédits dans dix XHTML. La variante liseuse garde leurs emplacements ordinaires. [Édition de 1911 sur Wikisource](https://fr.wikisource.org/wiki/La_Douleur_%28Blanc_de_Saint-Bonnet%29)
 
+### Quatre exports Wikisource de novembre 2026
+
+[`repair-wikisource-november-epubs.py`](../scripts/repair-wikisource-november-epubs.py) s’applique aux quatre exports vérifiés ici, avant l’étape commune de préparation des notes et de la couverture. Choisir l’argument `sales`, `montfort`, `trente` ou `benoit` selon l’ouvrage.
+
+```bash
+python scripts/repair-wikisource-november-epubs.py trente source.epub source-corrigee.epub
+```
+
+- L’*Introduction à la vie dévote* conserve le texte de 1619, les textes liminaires de l’édition Boulenger de 1909 et leurs notes. Le sommaire imprimé et son entrée de navigation sont retirés. [Édition Boulenger](https://fr.wikisource.org/wiki/Introduction_%C3%A0_la_vie_d%C3%A9vote_%28Boulenger%29)
+- Le *Traité de la vraie dévotion à la Sainte Vierge* contient le texte conservé jusqu’à la conclusion attestée sur le fac-similé de 1859, ainsi que la consécration, les prières et le cantique. Le découpage suit les titres de la transcription. Deux faux appels ajoutés par l’export sont supprimés en gardant les continuations des notes. [Fac-similé de la conclusion](https://fr.wikisource.org/wiki/Page:Grignion_de_Montfort_-_Trait%C3%A9_de_la_vraie_d%C3%A9votion_%C3%A0_la_Sainte_Vierge,_1859.djvu/245)
+- Le *Catéchisme du concile de Trente*, traduit par Emmanuel Marbeau, retrouve 46 chapitres dans ses quatre parties après dédoublonnage du spine. L’index alphabétique et l’appendice pastoral sont conservés tels que transcrits. Les annexes de cette transcription sont partielles. La page *Exercice de la vie chrétienne* transclut le même texte que *Application et distribution du catéchisme* et a été retirée des deux variantes. L’avis bibliographique indique cette lacune. [Transcription de l’Exercice](https://fr.wikisource.org/wiki/Cat%C3%A9chisme_du_concile_de_Trente/Exercice_de_la_vie_chr%C3%A9tienne) · [Début de l’Exercice dans le fac-similé](https://fr.wikisource.org/wiki/Page:Cat%C3%A9chisme_du_saint_concile_de_Trente,_1905.djvu/37)
+- La *Règle de saint Benoît* est découpée au prologue et à chacun de ses 73 chapitres, avec les liens vers les notes recalculés. La traduction française de 1689 est reprise dans l’édition Rusand de 1824, avec son avertissement. [Transcription de l’édition Rusand](https://fr.wikisource.org/wiki/R%C3%A8gle_de_saint_Beno%C3%AEt_%281689%29/Texte_entier)
+
 ## Bibles
 
 - Utiliser le même format, avec un XHTML de lecture par chapitre biblique lorsque la source s’y prête. Les regroupements de notes suivent les XHTML qui les appellent, ce qui garde le préchargement local au chapitre. Les anciennes versions de l’outil `prepare-bible-notes.py` groupaient les notes par livre biblique. La préparation actuelle passe par `prepare-reader-epub.py`.

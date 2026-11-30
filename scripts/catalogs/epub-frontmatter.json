@@ -1024,5 +1024,141 @@
       ]
     },
     "source_evidence": "https://fr.wikisource.org/wiki/La_Douleur_(Blanc_de_Saint-Bonnet)"
+  },
+  {
+    "book_id": "26800c12-c30c-4b6b-b4ea-36e0b4569894",
+    "title": "Introduction à la vie dévote",
+    "author": "François de Sales",
+    "credit": "Édition de l’abbé Fernand Boulenger",
+    "origin_label": "Première publication",
+    "origin_date": "1609",
+    "publisher": "Paris, veuve Charles Poussielgue",
+    "edition_date": "1909",
+    "notice_paragraphs": [
+      "Première publication : 1609.",
+      "Édition transcrite : Paris, veuve Charles Poussielgue, 1909.",
+      "Texte de 1619 édité par l’abbé Fernand Boulenger."
+    ],
+    "notice_paths": {
+      "web": [
+        "OPS/c0_Introduction_a_la_vie_devote__Boulenger_.xhtml"
+      ],
+      "download": [
+        "OPS/c0_Introduction_a_la_vie_devote__Boulenger_.xhtml"
+      ]
+    },
+    "remove_pages": {
+      "web": [
+        "OPS/c131_Introduction_a_la_vie_devote__Boulenger__Table.xhtml",
+        "OPS/images/c132__a_la_vie_devote__1619__edition_Boulenger__1909.pdf.org.jpg"
+      ],
+      "download": [
+        "OPS/c131_Introduction_a_la_vie_devote__Boulenger__Table.xhtml",
+        "OPS/images/c132__a_la_vie_devote__1619__edition_Boulenger__1909.pdf.org.jpg"
+      ]
+    },
+    "source_evidence": "https://fr.wikisource.org/wiki/Introduction_à_la_vie_dévote_(Boulenger)"
+  },
+  {
+    "book_id": "bf149f81-39f8-436f-874d-571415aa1b94",
+    "title": "Traité de la vraie dévotion à la Sainte Vierge",
+    "author": "Louis-Marie Grignion de Montfort",
+    "credit": "",
+    "origin_label": "Première publication",
+    "origin_date": "1843",
+    "publisher": "Paris, Gaume frères",
+    "edition_date": "1859",
+    "notice_paragraphs": [
+      "Première publication : 1843.",
+      "Édition transcrite : Paris, Gaume frères, 1859."
+    ],
+    "notice_paths": {
+      "web": [
+        "OPS/c0_Traite_de_la_vraie_devotion_a_la_Sainte_Vierge.xhtml"
+      ],
+      "download": [
+        "OPS/c0_Traite_de_la_vraie_devotion_a_la_Sainte_Vierge.xhtml"
+      ]
+    },
+    "remove_pages": {
+      "web": [
+        "OPS/images/c7__de_la_vraie_devotion_a_la_Sainte_Vierge__1859.djvu.org.jpg"
+      ],
+      "download": [
+        "OPS/images/c7__de_la_vraie_devotion_a_la_Sainte_Vierge__1859.djvu.org.jpg"
+      ]
+    },
+    "source_evidence": "https://fr.wikisource.org/wiki/Traité_de_la_vraie_dévotion_à_la_Sainte_Vierge"
+  },
+  {
+    "book_id": "810565ee-a558-4c41-ae22-eaeaf58e3380",
+    "title": "Catéchisme du concile de Trente",
+    "author": "Concile de Trente",
+    "credit": "Traduction d’Emmanuel Marbeau",
+    "origin_label": "Première publication",
+    "origin_date": "1566",
+    "publisher": "Paris, Desclée, Lefebvre et Cie",
+    "edition_date": "1905",
+    "notice_paragraphs": [
+      "Première publication : 1566.",
+      "Édition transcrite : Paris, Desclée, Lefebvre et Cie, 1905.",
+      "Traduction d’Emmanuel Marbeau.",
+      "La transcription Wikisource contient les chapitres du catéchisme. Les annexes sont partielles et l’Exercice de la vie chrétienne manque."
+    ],
+    "notice_paths": {
+      "web": [
+        "OPS/c0_Catechisme_du_concile_de_Trente.xhtml"
+      ],
+      "download": [
+        "OPS/c0_Catechisme_du_concile_de_Trente.xhtml"
+      ]
+    },
+    "remove_pages": {
+      "web": [
+        "OPS/images/c60_er_Catechisme_du_saint_concile_de_Trente__1905.djvu.org.jpg",
+        "OPS/images/c61_e_de_Trente__1906___titre.jpg",
+        "OPS/images/c62___1905__page_7_crop_Titre.jpg",
+        "OPS/images/c64_page_9_crop_Page_de_garde.jpg"
+      ],
+      "download": [
+        "OPS/images/c60_er_Catechisme_du_saint_concile_de_Trente__1905.djvu.org.jpg",
+        "OPS/images/c61_e_de_Trente__1906___titre.jpg",
+        "OPS/images/c62___1905__page_7_crop_Titre.jpg",
+        "OPS/images/c64_page_9_crop_Page_de_garde.jpg"
+      ]
+    },
+    "source_evidence": "https://fr.wikisource.org/wiki/Catéchisme_du_concile_de_Trente"
+  },
+  {
+    "book_id": "a85134dc-1a99-4a54-b39a-2a98385c9673",
+    "title": "Règle de saint Benoît",
+    "author": "Benoît de Nursie",
+    "credit": "Traduction française de 1689",
+    "origin_label": "Composition",
+    "origin_date": "VIe siècle",
+    "publisher": "Paris, Rusand",
+    "edition_date": "1824",
+    "notice_paragraphs": [
+      "Composition : VIe siècle.",
+      "Édition transcrite : Paris, Rusand, 1824.",
+      "Traduction d’un moine bénédictin, publiée en 1689."
+    ],
+    "notice_paths": {
+      "web": [
+        "OPS/c0_Regle_de_saint_Benoit__1689__Texte_entier.xhtml"
+      ],
+      "download": [
+        "OPS/c0_Regle_de_saint_Benoit__1689__Texte_entier.xhtml"
+      ]
+    },
+    "remove_pages": {
+      "web": [
+        "OPS/images/c1_hier_Regle_de_saint_Benoit_1689___Rusand__1824.djvu.org.jpg"
+      ],
+      "download": [
+        "OPS/images/c1_hier_Regle_de_saint_Benoit_1689___Rusand__1824.djvu.org.jpg"
+      ]
+    },
+    "source_evidence": "https://fr.wikisource.org/wiki/Règle_de_saint_Benoît_(1689)/Texte_entier"
   }
 ]
