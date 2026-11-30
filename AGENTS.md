@@ -23,6 +23,10 @@ Consult these guides before working on related tasks:
 
 ## Bibliothèque et EPUB
 
+Dans les deux variantes, retirer du texte toutes les tables des matières
+imprimées ou ajoutées par l’export. Utiliser la navigation EPUB 3 et, si présent,
+conserver le NCX synchronisé comme secours pour les anciennes liseuses.
+
 ### Ouvrages courants
 
 - Suivre le [parcours de préparation et de publication](docs/EPUB-WORKFLOW.md). Vérifier le texte, la navigation, les appels de notes et les crédits d’un export avec la source avant de le traiter.

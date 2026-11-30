@@ -1014,8 +1014,14 @@
       "download": ["OPS/c0_La_Douleur__Blanc_de_Saint_Bonnet_.xhtml"]
     },
     "remove_pages": {
-      "web": ["OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"],
-      "download": ["OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"]
+      "web": [
+        "OPS/c36_La_Douleur__Blanc_de_Saint_Bonnet__Table_des_matieres.xhtml",
+        "OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"
+      ],
+      "download": [
+        "OPS/c36_La_Douleur__Blanc_de_Saint_Bonnet__Table_des_matieres.xhtml",
+        "OPS/images/c37____La_douleur__Maison_de_la_bonne_presse__1911.djvu.org_utm_campaign_imageinfo_utm_content_thumbnail"
+      ]
     },
     "source_evidence": "https://fr.wikisource.org/wiki/La_Douleur_(Blanc_de_Saint-Bonnet)"
   }
