@@ -47,6 +47,10 @@ Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` pren
 5. Vérifier avec le relais le DZI, la vignette, l’aperçu et au moins une tuile du niveau maximal. Enregistrer l’UUID, l’URL source, les dimensions en pixels et la clé retournée dans un journal de lot. Créer ou compléter la fiche `artworks` et y renseigner `deep_zoom_key`. Libérer le PNG et les tuiles locales après validation de l’envoi. Reprendre un transfert interrompu avec le même UUID et le même PNG.
 6. Vérifier un DZI et une tuile fraîchement publiés sur le relais public après reconstruction. Un aperçu déjà en cache peut rester accessible pendant une panne de lecture S3 du VPS.
 
+Si la notice est indisponible mais que le musée fournit une URL de tuile Deep Zoom, vérifier le répertoire, le dernier niveau, les limites de sa grille et le recouvrement. Pour le Prado, le paramètre `?v=…` peut être retiré après avoir confirmé que les deux URL renvoient le même JPEG. Un descripteur DZI local avec `Url` pointant vers le répertoire public permet à `dezoomify-rs` d’assembler la source en conservant le recouvrement. Les tuiles du Prado ont un pas de 254 px avec 1 px de recouvrement. Calculer la largeur et la hauteur à partir des tuiles de bord.
+
+Pour remplacer une pyramide, conserver l’UUID de l’œuvre et publier une nouvelle version. Après modification de `deep_zoom_key` et reconstruction du site, vérifier que les pages et les autres fiches Directus ne référencent plus l’ancienne clé avant toute suppression demandée. Vérifier l’UUID, l’empreinte de version et la liste des objets à supprimer. Limiter la suppression au préfixe complet `<uuid>/<ancienne-empreinte>/`.
+
 ## Historique de la migration du catalogue
 
 La commande de migration par lot ci-dessous cible le stockage Swift historique. Pour ajouter ou remplacer une image sur Ceph, utiliser `publish-artwork.ps1`.
