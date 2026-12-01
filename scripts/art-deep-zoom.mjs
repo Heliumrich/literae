@@ -104,6 +104,10 @@ async function inspectPyramid(directory) {
 export async function publish(directory, { verify = false, auditOnly = false } = {}) {
   const key = `${basename(dirname(directory))}/${basename(directory)}`;
   if (!deepZoomKeyPattern.test(key)) throw new Error('Répertoire de pyramide invalide.');
+  const parallel = Number(process.env.ART_S3_UPLOAD_CONCURRENCY || 4);
+  if (!Number.isInteger(parallel) || parallel < 1 || parallel > 16) {
+    throw new Error('ART_S3_UPLOAD_CONCURRENCY doit être un entier de 1 à 16.');
+  }
   const files = (await collect(directory)).filter(file => artObjectPattern.test(`${key}/${file}`));
   if (!['image.dzi', 'thumb.webp', 'preview.webp'].every(file => files.includes(file)) || files.length < 4) {
     throw new Error('Pyramide incomplète.');
@@ -157,7 +161,6 @@ export async function publish(directory, { verify = false, auditOnly = false } =
   }
   console.log(`${key} : ${pending.length} objets à transférer sur ${files.length - 1}`);
   // Upload in bounded batches and publish the descriptor last as the ready marker.
-  const parallel = 4;
   for (let offset = 0; offset < pending.length; offset += parallel) {
     let files = pending.slice(offset, offset + parallel);
     for (let retry = 0; files.length > 0; retry++) {
@@ -175,7 +178,10 @@ export async function publish(directory, { verify = false, auditOnly = false } =
       files = failed;
       if (files.length) await pause(3_000 * 2 ** retry);
     }
-    if ((offset + parallel) % 600 === 0) console.log(`${offset + parallel}/${pending.length} objets`);
+    const completed = Math.min(offset + parallel, pending.length);
+    if (Math.floor(completed / 600) > Math.floor(offset / 600)) {
+      console.log(`${completed}/${pending.length} objets`);
+    }
     if (offset + parallel < pending.length) await pause(100);
   }
   await upload('image.dzi');

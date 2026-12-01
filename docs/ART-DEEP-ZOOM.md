@@ -32,6 +32,21 @@ Pour `publish`, renseigner `ART_S3_ENDPOINT`, `ART_S3_REGION`, `ART_S3_BUCKET`, 
 
 Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` prend un JSON de correspondances **UUID Directus → chemin absolu de l’original**. Il traite une œuvre à la fois et inscrit chaque transfert terminé dans `ready.json` à la racine de la sortie. Ce fichier sert aussi de manifeste pilote. Relancer le lot après une interruption reprend les transferts incomplets. Lancer un seul lot par dossier de sortie.
 
+## Importer depuis une URL
+
+1. Identifier l’œuvre d’après la notice institutionnelle. Comparer le titre, le lieu de conservation et les dimensions à ceux du catalogue Directus, particulièrement quand un sujet existe en plusieurs versions. Le catalogue marque les copies et les attributions incertaines par un astérisque à la fin du titre français et précise l’attribution dans la notice.
+2. Réserver un UUID pour la fiche et utiliser `dezoomify-rs` au niveau maximal avec une sortie PNG dans un dossier de travail. Avec plusieurs images proposées, choisir l’index correspondant à la vue de l’œuvre. Vérifier les dimensions et l’intégrité du PNG avant de le tuiler. Pour les grands scans, réserver également l’espace nécessaire aux deux fichiers intermédiaires non compressés de libvips.
+
+   ```bash
+   dezoomify-rs --largest --parallelism 8 --min-interval 80ms --retries 2 "$url" "$travail/original.png"
+   node scripts/art-deep-zoom.mjs upload "$uuid" "$travail/original.png" "$travail/pyramides"
+   ```
+
+3. Utiliser libvips avec LCMS et WebP. La commande `upload` contrôle la grille et les empreintes, prépare les tuiles WebP de 512 px en qualité 88 par défaut, avec 1 px de recouvrement, et écrit le DZI en dernier. Sur Linux avec un proxy HTTPS, lancer Node avec `NODE_USE_ENV_PROXY=1` en conservant `HTTPS_PROXY`, `NO_PROXY` et les certificats de l’environnement.
+4. Renseigner les variables `ART_S3_*` de la section précédente pour `literae-gallery` sur Ceph à Genève, Datacenter 4. La signature SigV4 est calculée par le client. `ART_S3_KEY` correspond à la clé d’accès S3 et `ART_S3_SECRET` à sa clé secrète associée. Si elles sont fournies comme `S3_LOGIN` et `S3_TOKEN`, les transmettre au processus de signature par un mécanisme d’injection locale de secrets. Le transfert vérifié a besoin de `s3:ListBucket`, `s3:GetObject` et `s3:PutObject`. Pour une très grande pyramide, `ART_S3_UPLOAD_CONCURRENCY` ajuste le nombre d’envois simultanés de 1 à 16, avec 4 par défaut. Ramener ce nombre à 4 en cas de limitation persistante. [Infomaniak Object Storage Ceph](https://docs.infomaniak.cloud/s3aas/)
+5. Vérifier avec le relais le DZI, la vignette, l’aperçu et au moins une tuile du niveau maximal. Enregistrer l’UUID, l’URL source, les dimensions en pixels et la clé retournée dans un journal de lot. Créer ou compléter la fiche `artworks` et y renseigner `deep_zoom_key`. Libérer le PNG et les tuiles locales après validation de l’envoi. Reprendre un transfert interrompu avec le même UUID et le même PNG.
+6. Vérifier un DZI et une tuile fraîchement publiés sur le relais public après reconstruction. Un aperçu déjà en cache peut rester accessible pendant une panne de lecture S3 du VPS.
+
 ## Historique de la migration du catalogue
 
 La commande de migration par lot ci-dessous cible le stockage Swift historique. Pour ajouter ou remplacer une image sur Ceph, utiliser `publish-artwork.ps1`.
