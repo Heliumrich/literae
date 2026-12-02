@@ -34,7 +34,7 @@ Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` pren
 
 ## Importer depuis une URL
 
-1. Identifier l’œuvre d’après la notice institutionnelle. Comparer le titre, le lieu de conservation et les dimensions à ceux du catalogue Directus, particulièrement quand un sujet existe en plusieurs versions. Le catalogue marque les copies et les attributions incertaines par un astérisque à la fin du titre français et précise l’attribution dans la notice.
+1. Identifier l’œuvre d’après la notice institutionnelle. Comparer le titre, le lieu de conservation et les dimensions à ceux du catalogue Directus, particulièrement quand un sujet existe en plusieurs versions. Appliquer les [règles d’attribution](#attribuer-une-œuvre) si la fiche mentionne un atelier, une copie ou une attribution incertaine.
 2. Réserver un UUID pour la fiche et utiliser `dezoomify-rs` au niveau maximal avec une sortie PNG dans un dossier de travail. Avec plusieurs images proposées, choisir l’index correspondant à la vue de l’œuvre. Vérifier les dimensions et l’intégrité du PNG avant de le tuiler. Pour les grands scans, réserver également l’espace nécessaire aux deux fichiers intermédiaires non compressés de libvips.
 
    ```bash
@@ -51,6 +51,23 @@ Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` pren
 Si la notice est indisponible mais que le musée fournit une URL de tuile Deep Zoom, vérifier le répertoire, le dernier niveau, les limites de sa grille et le recouvrement. Pour le Prado, le paramètre `?v=…` peut être retiré après avoir confirmé que les deux URL renvoient le même JPEG. Un descripteur DZI local avec `Url` pointant vers le répertoire public permet à `dezoomify-rs` d’assembler la source en conservant le recouvrement. Les tuiles du Prado ont un pas de 254 px avec 1 px de recouvrement. Calculer la largeur et la hauteur à partir des tuiles de bord.
 
 Pour remplacer une pyramide, conserver l’UUID de l’œuvre et publier une nouvelle version. Après modification de `deep_zoom_key` et reconstruction du site, vérifier que les pages et les autres fiches Directus ne référencent plus l’ancienne clé avant toute suppression demandée. Vérifier l’UUID, l’empreinte de version et la liste des objets à supprimer. Limiter la suppression au préfixe complet `<uuid>/<ancienne-empreinte>/`.
+
+### Attribuer une œuvre
+
+S’appuyer sur la notice institutionnelle et les sources disponibles. Privilégier le rattachement à l’artiste lorsque le lien avec son atelier ou son œuvre est documenté. Les cas signalés par un astérisque gardent une brève note d’attribution dans la description.
+
+| Cas | Champ `artist` | Astérisque | Description |
+| --- | --- | --- | --- |
+| Œuvre de l’artiste seul ou réalisée avec son atelier | Artiste | Aucun | Mentionner la collaboration lorsqu’elle est documentée. |
+| Œuvre ou reproduction d’un élève ou de l’atelier, sans participation du maître | Artiste | `*` | Préciser l’attribution à l’élève ou à l’atelier. |
+| Copie tardive jugée très fidèle | Artiste | `*` | Indiquer qu’il s’agit d’une copie et identifier le modèle si possible. |
+| Œuvre que l’artiste a probablement exécutée | Artiste | `*` | Expliquer le degré de certitude ou les avis divergents. |
+| Copie tardive moyennement fidèle, composition nouvelle d’un imitateur présentée sous le nom du maître, ou attribution très peu étayée | Artiste inconnu | Aucun | Préciser le rapprochement ou l’ancienne attribution lorsque les sources le permettent. |
+
+Saisir ` *` à la fin de `title_french`. Le code choisit le premier titre renseigné dans l’ordre `title_french`, `title_original`, `title_english`. En l’absence de titre français, placer le signe à la fin du titre retenu. Le site affiche le titre sans le signe et ajoute l’astérisque au nom de l’artiste. [Code d’affichage](../src/lib/directus.ts#L113)
+
+- La copie fidèle de la Madone Bridgewater porte ` *` dans `title_french` et reste rattachée à Raphaël. [Fiche publique](https://art.literae.ch/oeuvres/ng-after-raphael-the-madonna-and-child)
+- *La Sainte Famille sous un chêne* reste rattachée à Raphaël. La fiche mentionne le travail avec Giulio Romano. [Fiche publique](https://art.literae.ch/oeuvres/raphael-giulio-sainte-famille-chene)
 
 ## Historique de la migration du catalogue
 
