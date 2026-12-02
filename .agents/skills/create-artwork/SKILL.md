@@ -6,7 +6,7 @@ description: Créer ou compléter une fiche d’œuvre dans Directus pour Litera
 # Créer ou compléter une œuvre
 
 1. Identifier l’exemplaire à partir de la notice institutionnelle. Comparer le lieu de conservation, l’inventaire, les dimensions et la date avec le catalogue Directus, surtout si le sujet existe en plusieurs versions. Vérifier la fiche d’artiste et la [créer si nécessaire](../create-artist/SKILL.md).
-2. Renseigner les titres, la date, la technique, les dimensions, le lieu de conservation et les étiquettes. Suivre les [règles d’attribution](#attribuer-une-œuvre) pour les ateliers, les copies et les œuvres d’attribution incertaine. Relever les liens de référence dans le journal du lot.
+2. Renseigner les titres, la date, la technique, les dimensions et le lieu de conservation. Choisir les [étiquettes dans le catalogue existant](../../../docs/CONTENT-TAGS.md). Suivre les [règles d’attribution](#attribuer-une-œuvre) pour les ateliers, les copies et les œuvres d’attribution incertaine. Relever les liens de référence dans le journal du lot.
 3. Pour la galerie, suivre la [procédure Deep Zoom](../import-gallery/SKILL.md) pour préparer l’image, vérifier la pyramide et associer sa clé à la fiche.
 
 ## Accès Directus

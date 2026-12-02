@@ -17,6 +17,8 @@ Pour publier via l’API, injecter `DIRECTUS_TOKEN` avec les droits de lecture, 
 
 Vérifier les noms, dates et titres d’œuvres dans les notices d’autorité de la [BnF](https://data.bnf.fr/). Pour comparer les éditions et leurs pistes, rechercher la parution précise dans [MusicBrainz](https://musicbrainz.org/). Confirmer avec le label ou le livret quand les données divergent.
 
+Pour les artistes et les albums, choisir les [étiquettes dans la collection correspondante](../../../docs/CONTENT-TAGS.md).
+
 ## Choisir et rédiger les fiches d’artistes
 
 - Lier les compositeurs nommés qui structurent le programme, le chef crédité et les orchestres, chœurs, ensembles ou communautés qui assurent l’essentiel de l’interprétation. Un même ensemble peut couvrir plusieurs fonctions. Si le disque distingue le chœur et l’orchestre, suivre cette distinction.

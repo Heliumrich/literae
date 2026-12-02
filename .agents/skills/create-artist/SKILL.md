@@ -6,7 +6,7 @@ description: Créer ou compléter une fiche d’artiste dans Directus pour Liter
 # Créer ou compléter un artiste
 
 1. Rechercher le nom, les variantes et le slug dans `artists`. Réutiliser la fiche existante quand elle correspond à la personne. Consulter quatre ou cinq notices publiées pour reprendre les conventions du site et vérifier les informations dans des sources historiques, des catalogues de musées ou des notices d’autorité.
-2. Renseigner le nom d’usage, le slug, le type, les dates attestées et les étiquettes selon les conventions de la collection.
+2. Renseigner le nom d’usage, le slug, le type et les dates attestées. Choisir les [étiquettes dans le catalogue existant](../../../docs/CONTENT-TAGS.md).
 3. Écrire en français dans un registre soutenu et solennel, avec une retenue inspirée du Grand Siècle. Prendre appui sur des faits précis comme une commande, une école ou un tournant de carrière.
 
 ## Accès Directus
