@@ -107,7 +107,7 @@ Le [guide de la sélection](docs/ART-SELECTION.md) décrit les groupes d’artis
 
 `ArtSelection.astro` partage les œuvres choisies qui disposent d’une pyramide entre l’accueil principal et l’accueil d’art. Le lien « Voir notre sélection » ouvre le catalogue dans l’ordre manuel. Un changement d’ordre dans Directus nécessite un rebuild, comme les autres contenus du CMS.
 
-La visionneuse propose les boutons de zoom, la molette, le pincement tactile et le déplacement par glissement. À 100 %, chaque pixel de l’image correspond à un pixel du canvas. Les tuiles s’alignent ensemble sur cette grille pendant le déplacement. Les listes utilisent deux bandeaux suivant le thème. La fiche d’une œuvre conserve des commandes flottantes et toute la surface pour l’image.
+La visionneuse propose les boutons de zoom, la molette, le pincement tactile et le déplacement par glissement. À tout niveau de zoom, l’image se déplace par pas d’un pixel du canvas et les tuiles se déplacent ensemble. À 100 %, chaque pixel de l’image correspond à un pixel du canvas. Les listes utilisent deux bandeaux suivant le thème. La fiche d’une œuvre conserve des commandes flottantes et toute la surface pour l’image.
 
 Les collections d’œuvres sur les fiches des artistes sont paginées par 20, avec des pages statiques `/personalites/{slug}/page/{numero}`. La navigation fonctionne sans JavaScript et la visionneuse conserve l’ensemble de la collection, dont les seules métadonnées sont intégrées à la page.
 

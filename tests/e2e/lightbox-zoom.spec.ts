@@ -142,3 +142,50 @@ test('le pincement tactile et Épique fonctionnent depuis la collection de Doré
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect.poll(() => level(page)).toBeGreaterThan(before);
 });
+
+test('le glissement tactile déplace les tuiles par pixels physiques à 67 %', async ({ page, context, request }) => {
+  await context.route('**/*.dzi', route => route.fulfill({ contentType: 'application/xml', body: descriptor }));
+  await page.addInitScript(() => {
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    const positions = new WeakMap<CanvasImageSource, { x: number; y: number; width: number; height: number }>();
+    // The canvas transform can round coordinates to single precision.
+    const pixelTolerance = 1e-3;
+    CanvasRenderingContext2D.prototype.drawImage = function (image: CanvasImageSource, ...args: number[]) {
+      if (args.length === 8 && this.canvas.dataset.measurePan) {
+        const [, , , , x, y, width, height] = args;
+        const origin = this.getTransform().transformPoint(new DOMPoint(x, y));
+        const previous = positions.get(image);
+        if (previous && width === previous.width && height === previous.height) {
+          const delta = [origin.x - previous.x, origin.y - previous.y];
+          if (delta.some(value => Math.abs(value) > pixelTolerance)) {
+            const aligned = delta.every(value => Math.abs(value - Math.round(value)) < pixelTolerance);
+            if (this.canvas.dataset.pan !== 'fractional') this.canvas.dataset.pan = aligned ? 'whole' : 'fractional';
+          }
+        }
+        positions.set(image, { x: origin.x, y: origin.y, width, height });
+      }
+      Reflect.apply(drawImage, this, [image, ...args]);
+    };
+  });
+  const { items }: { items: CatalogItem[] } = await (await request.get('/oeuvres.json')).json();
+  await page.goto(items[0].href);
+  await page.locator('[data-lightbox-mode="detail"]').click();
+  await ready(page);
+  await zoom(page).click({ clickCount: 15 });
+  await expect.poll(() => level(page)).toBe(100);
+  await page.getByRole('button', { name: 'Dézoomer' }).click();
+  await expect.poll(() => level(page)).toBe(67);
+
+  const canvas = page.locator('.lightbox-viewer canvas').first();
+  await canvas.evaluate(element => { (element as HTMLCanvasElement).dataset.measurePan = 'true'; });
+  const bounds = (await canvas.boundingBox())!;
+  const x = Math.round(bounds.x + bounds.width / 2), y = Math.round(bounds.y + bounds.height / 2);
+  const client = await context.newCDPSession(page);
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (const dx of [7, 14, 23, 34, 47, 62]) {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y }] });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(canvas).toHaveAttribute('data-pan', 'whole');
+});

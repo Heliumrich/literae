@@ -195,13 +195,9 @@ async function show() {
       preloadNext();
     });
     current.addHandler('tile-drawing', ({ context, tiledImage }) => {
-      const density = OpenSeadragon.pixelDensityRatio;
-      const scale = tiledImage.viewportToImageZoom(current.viewport.getZoom(true)) * density;
-      if (Math.abs(scale - 1) > nativeScaleTolerance) return;
-
       // Shift the whole image by the same amount so adjacent tiles stay aligned.
       const imageOrigin = tiledImage.imageToViewportCoordinates(0, 0, true);
-      const origin = current.viewport.pixelFromPoint(imageOrigin, true).times(density);
+      const origin = current.viewport.pixelFromPoint(imageOrigin, true).times(OpenSeadragon.pixelDensityRatio);
       context.translate(Math.round(origin.x) - origin.x, Math.round(origin.y) - origin.y);
     });
     const updateScale = () => {
