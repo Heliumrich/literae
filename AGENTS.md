@@ -21,25 +21,9 @@ Consult these guides before working on related tasks:
 - [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
 - [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
 
-## Bibliothèque et EPUB
+## Skills du projet
 
-Dans les deux variantes, retirer du texte toutes les tables des matières
-imprimées ou ajoutées par l’export. Utiliser la navigation EPUB 3 et, si présent,
-conserver le NCX synchronisé comme secours pour les anciennes liseuses.
-
-### Ouvrages courants
-
-- Suivre le [parcours de préparation et de publication](docs/EPUB-WORKFLOW.md). Vérifier le texte, la navigation, les appels de notes et les crédits d’un export avec la source avant de le traiter.
-- Préparer une édition web avec les notes en surimpression et une édition pour liseuse avec ses notes et retours ordinaires. Utiliser le [format commun des notes](docs/EPUB-NOTES.md) et les [couvertures de la bibliothèque](docs/EPUB-COVERS.md).
-- Publier dans Directus sur `local`. Les deux relations du livre suivent le même ordre et les deux fichiers indiquent l’UUID de leur correspondant. Voir les [règles de publication](docs/EPUB-ASSET-PUBLICATION.md) et la [procédure de stockage local](docs/DIRECTUS-LOCAL-LIBRARY.md).
-
-### Bibles
-
-- Appliquer la préparation EPUB commune, puis contrôler la répartition des notes par chapitre biblique, le sommaire et les livres canoniques de l’édition. Voir les [contrôles propres aux Bibles](docs/EPUB-WORKFLOW.md#bibles).
-- Si une traduction ou son découpage change, vérifier le profil de lecture et la concordance avec le comparateur. Le profil utilise l’UUID du livre et les signets utilisent l’UUID du fichier EPUB web. Voir les [conventions de références bibliques](docs/EPUB-NOTES.md#conventions-profils-et-concordance).
-
-## Galerie Deep Zoom
-
-- [Importer dans la galerie](docs/ART-DEEP-ZOOM.md#importer-depuis-une-url) — préparer et publier les pyramides Ceph, remplacer une image et recalculer la sélection.
+- [Préparer un EPUB](.agents/skills/prepare-epub/SKILL.md) — produire et publier la paire web et liseuse pour un ouvrage ou une Bible.
+- [Importer dans la galerie](.agents/skills/import-gallery/SKILL.md) — préparer et publier les pyramides Ceph, remplacer une image et recalculer la sélection.
 - [Créer un artiste](.agents/skills/create-artist/SKILL.md) — renseigner la fiche, la description courte et la biographie.
 - [Créer une œuvre](.agents/skills/create-artwork/SKILL.md) — identifier l’exemplaire, établir son attribution et rédiger la notice.

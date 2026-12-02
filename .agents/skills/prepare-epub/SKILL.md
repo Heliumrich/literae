@@ -1,0 +1,40 @@
+---
+name: prepare-epub
+description: Préparer, vérifier et publier dans Directus les éditions EPUB web et téléchargeable d’un livre ou d’une Bible pour la bibliothèque Literae.
+---
+
+# Préparer un EPUB pour la bibliothèque
+
+## Établir et nettoyer la source
+
+1. Identifier l’auteur, le titre, la traduction, l’édition, les droits et la source. Pour un export Wikisource, comparer la transcription et le fac-similé lorsque le texte, les appels de notes ou les limites d’un chapitre sont ambigus. Vérifier que l’ouvrage est complet et signaler dans l’avis d’édition les lacunes attestées.
+2. Conserver les textes liminaires historiques, les titres, les emphases et les crédits. Simplifier la garde et l’avis bibliographique, retirer les pages en double et les artefacts de l’export. Vérifier les appels en double avec la source avant de les retirer. Une même note peut avoir plusieurs appels légitimes.
+3. Retirer toutes les tables des matières du corps **dans les deux variantes**. Retirer aussi du manifeste OPF et du spine le XHTML d’une table occupant une page dédiée. Le sommaire de l’ouvrage est le document de navigation EPUB 3 (`properties="nav"`, `epub:type="toc"`). Conserver un NCX synchronisé s’il sert de secours. Découper les gros XHTML sur les limites de chapitres ou de paragraphes et vérifier tous les liens après découpage.
+
+Pour reconstruire un export Pandoc ou un lot de sources hétérogènes, utiliser [prepare-patristic-epubs.py](../../../scripts/prepare-patristic-epubs.py) ou [prepare-library-epubs.py](../../../scripts/prepare-library-epubs.py) avec un catalogue vérifié, un dossier d’originaux et un dossier de sortie. Pour ajuster le nom d’auteur ou son classement dans l’OPF, utiliser [set-epub-author.py](../../../scripts/set-epub-author.py).
+
+## Produire les deux éditions
+
+Exécuter depuis la racine du dépôt avec Python et `lxml`, sur l’original corrigé ou sur la variante liseuse.
+
+```bash
+python scripts/prepare-reader-epub.py source-corrigee.epub lecture-web.epub \
+  --download liseuse.epub --report rapport-notes.json
+```
+
+- **Web**. Chaque partie déclare dans son `head` les liens `rel="literae-notes"` vers ses fichiers. Les appels `.literae-noteref`, `epub:type="noteref"` et `role="doc-noteref"` pointent vers des fragments dans `literae-notes/`. Les XHTML de notes figurent au manifeste et au spine avec `linear="no"`, hors des deux sommaires. Le lecteur précharge les notes de la partie courante et de ses voisines immédiates, puis ouvre la note au clic. [Contrat du lecteur et contrôles](../../../docs/EPUB-NOTES.md)
+- **Liseuse**. Garder les notes à leur emplacement ordinaire, avec les appels et les retours internes. Cette édition sert au téléchargement.
+- **Les deux**. Normaliser la ponctuation française, conserver les véritables avant-propos et produire une paire même en l’absence de notes. Appliquer la garde commune aux deux sorties avec `prepare-epub-frontmatter.py`, en choisissant `--kind web` puis `--kind download`. La version web utilise un SVG intégré et la liseuse un JPEG baseline qui sert aussi de couverture de carte Directus. [Préparation des couvertures](../../../docs/EPUB-COVERS.md#préparation)
+
+## Bibles
+
+- Appliquer la préparation commune. Quand la source le permet, utiliser un XHTML par chapitre biblique. Vérifier l’ordre des Testaments, des livres et des chapitres, la conservation des versets et des notes, ainsi que le canon de l’édition. Une Bible catholique complète compte 46 livres dans l’Ancien Testament et 27 dans le Nouveau. Examiner les doublons et les passages de formes longue et courte dans les éditions composites.
+- Si une traduction ou son découpage change, vérifier le profil biblique associé à l’UUID du livre dans Directus. Crampon, Glaire et Sacy utilisent `CRA`, `GLA` et `SAC`. Les autres ouvrages utilisent Fillion pour les renvois. Vérifier les variantes de numérotation, notamment les Psaumes. Les signets utilisent l’UUID du **fichier** web. [Profils et concordance](../../../docs/EPUB-NOTES.md#conventions-profils-et-concordance)
+- Ouvrir une note dans chaque Testament qui en contient et vérifier les renvois vers le comparateur. Les [tests navigateur des Bibles](../../../tests/e2e/bible-notes.spec.ts) couvrent ces cas. Une mise à jour des données du comparateur suit [son propre circuit de publication](../../../data/README.md).
+
+## Vérifier et publier
+
+1. Passer EPUBCheck sur les deux fichiers finaux. Comparer le texte et les notes à la source et vérifier la garde, la navigation EPUB 3, le NCX éventuel et les cibles de liens. Dans le web, vérifier la préparation de la note avant le clic et la reprise au même endroit après fermeture.
+2. Réutiliser la fiche d’auteur dans `artists` ou la [créer si nécessaire](../create-artist/SKILL.md). Dans `books`, renseigner titre, présentation, étiquettes, couverture, auteur et les deux relations de fichiers. Le catalogue inclut les livres avec `archived=false`.
+3. Publier les deux EPUB et la couverture sur `local`, contrôler les octets publics et apparier les éditions avec les UUID réciproques. [Envoi et relations Directus](../../../docs/EPUB-ASSET-PUBLICATION.md)
+4. Reconstruire avec `npm run build`. Vérifier le catalogue, la fiche, le lien d’auteur, la garde, le sommaire, l’ouverture d’une note et le téléchargement dans un navigateur vierge. Après déploiement, vérifier la fiche publique avec les fichiers réellement servis. Garder les EPUB, les journaux et les jetons hors de Git.

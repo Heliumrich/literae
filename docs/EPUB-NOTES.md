@@ -51,10 +51,8 @@ les limites entre éléments en ligne ; les attributs, liens, scripts et styles 
 sont pas remplacés comme du texte brut. Elle n’ajoute pas un espace là où il n’en
 existait pas. L’Unicode est valide en XHTML sans déclaration d’entité `&nbsp;`.
 
-La version pour liseuse conserve la disposition normale des notes et son sommaire.
-La seule réparation structurelle nécessaire dans l’ancien original des Confessions
-est la renumérotation continue des `playOrder` du NCX ; son texte et sa couverture
-sont conservés.
+La version pour liseuse conserve la disposition normale des notes. Le sommaire
+EPUB 3 et le NCX de secours suivent le [skill de préparation](../.agents/skills/prepare-epub/SKILL.md).
 
 La version web :
 
@@ -261,36 +259,12 @@ Le nettoyage est appliqué uniquement aux copies des notes affichées :
   commenté et n’est pas un nouveau renvoi. Le commentaire et ses vrais renvois
   (Matthieu, Marc, etc.) sont conservés ;
 - Crampon : retrait des préfixes de verset commenté comme `51.`, `14-15.` ou
-  `II. 2.`. Le numéro de note de l’EPUB reste un identifiant distinct ;
-- Confessions : les 147 repères de pagination imprimée entre `(363)` et `(516)`,
-  dont `(410)`, ont été supprimés dans les EPUB. Ce ne sont pas des appels de
-  notes manquants. Le lecteur ne contient plus de masquage pour cet ouvrage.
+  `II. 2.`. Le numéro de note de l’EPUB reste un identifiant distinct.
 
-Les préfixes Glaire et Crampon sont traités à l’affichage. La pagination est
-corrigée dans les fichiers eux-mêmes, en conservant leurs associations d’éditions.
-
-### Vérification du lot
-
-L’audit des 37 EPUB web repère des références dans onze titres. Il confirme
-notamment les nombreux renvois de l’Imitation, de la Cité de Dieu, du Sermon sur
-la montagne, du Traité de la concupiscence et des Oraisons funèbres, ainsi que
-les références mêlées à un commentaire dans les Pensées et les Bibles annotées.
-Dans l’Imitation, 637 références explicites ont un livre identifié, dont 627
-sont disponibles intégralement dans Fillion ; les autres comprennent des
-erreurs présentes dans la source. Ce relevé ne résout pas les `Ibid.`.
-
-Les tests `note-bible.test.mjs` couvrent les conventions, les refus ambigus et
-la sélection de traduction par code. `note-bible.spec.ts` ouvre les vrais EPUB
-publics de huit titres et interroge la vraie API locale du comparateur sur
-ordinateur à 1920 × 1080 et mobile en portrait/paysage. Il vérifie aussi les
-listes discontinues, plusieurs chapitres, les commentaires conservés, le
-chargement différé, le chapitre entier, le cache, le réessai et la fermeture
-pendant une requête. Les régressions des notes bibliques et de la navigation
-du sommaire sont exécutées séparément.
-
-Pour la première évolution : 32 scénarios navigateur réussis, 20 tests Node réussis,
-contrôle TypeScript et build réussis. Les captures des deux thèmes et du plein
-écran ont également été contrôlées.
+Traiter les repères de pagination imprimée dans les EPUB lorsqu’ils gênent la
+lecture. Les comparer à la source et conserver les numéros de versets et autres
+chiffres qui font partie du texte. Une modification du XHTML peut déplacer les
+anciens CFI.
 
 ## Contrôles
 
@@ -299,116 +273,11 @@ python -m unittest discover -s tests/epub -v
 npm run test:server
 npm run check
 npm run build
-CI=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium \
-  npm run test:pwa
+CI=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:pwa
 ```
 
-Avant remplacement CMS, `LITERAE_PREPARED_EPUB_DIR=/chemin/versions-web` permet au
-test de substituer `<UUID>.epub` aux seuls fichiers web. Après publication, relancer
-sans cette variable pour lire les vrais fichiers publics Directus avec le CORS réel.
+Avant publication, `LITERAE_PREPARED_EPUB_DIR=/chemin/versions-web` permet au
+test de substituer `<UUID>.epub` aux fichiers web. Après publication, relancer
+sans cette variable pour charger les EPUB publics Directus avec le CORS réel.
 
-Le lot d’octobre 2026 contient 27 ouvrages, dont 19 avec **27 158 notes**. Les deux
-notes non balisées du commentaire de Matthieu sont incluses. Les 54 EPUB sont
-validés avec EPUBCheck 5.4.0 sans erreur ni avertissement. Le contrôle des archives
-vérifie chaque appel, l’existence de sa cible et de son lien de préchargement,
-l’absence de notes dans le fil web, ainsi que la conservation du texte des
-paragraphes et des notes. La ponctuation est vérifiée par une seconde passe
-idempotente.
-
-`all-books-notes.spec.ts` parcourt 136 parties sur ordinateur et mobile : toutes les
-questions contenant des notes de la Somme, les 22 livres de la Cité de Dieu,
-plusieurs passages des deux Testaments et des parties représentatives de tous les
-autres ouvrages. Il vérifie le cache avant clic, l’ouverture rapide, les exposants,
-la ponctuation, la progression, le plein écran et la séparation des téléchargements.
-Les mesures sont jointes aux résultats sous `notes-performance.json`.
-
-Sur les fichiers publics Directus, les 272 visites de parties ont contrôlé
-236 ouvertures de notes, toutes déjà préchargées au moment du clic. La préparation
-du contenu du dialogue a pris moins de 18 ms dans 95 % des cas, avec un maximum
-mesuré de 99 ms. Ces mesures concernent le contenu du dialogue après préchargement,
-et sont consignées dans les rapports de test.
-
-La suite complète exécutée après publication CMS compte 142 scénarios navigateur
-réussis, complétés par 14 tests Node et 5 tests Python réussis.
-
-Les régressions `bible-citation-cases.spec.ts` couvrent les notes signalées de
-l’Imitation, Crampon et Glaire, les citations dans les Confessions, les Oraisons
-et le commentaire de Matthieu, sur ordinateur et mobile portrait/paysage.
-Elles vérifient les vraies réponses du comparateur, les traductions CRA/GLA,
-la correspondance 104→103 et 16→15, les chapitres seuls, le repli vers Fillion,
-l’annulation pendant une requête et les CFI avant/après enrichissement.
-
-Pour cette correction : 67 scénarios navigateur distincts réussis, dont les
-20 cas ciblés rejoués sur le build final, 22 tests Node réussis, contrôle
-TypeScript et build réussis sous Node 26.13.0. La concordance des psaumes a
-également été confrontée à 2 306 correspondances textuelles uniques entre
-l’EPUB Crampon public et la base SQLite, puis aux versets scindés ou fusionnés.
-La Bible de Sacy n’a pas de notes dans son EPUB actuel ; son profil `SAC` est
-couvert par le test des profils d’édition.
-
-L’évolution des titres complets a été vérifiée par 54 scénarios navigateur et
-24 tests Node réussis, avec contrôle TypeScript et build réussis. La note 14 de
-l’Imitation (Jn 8:12), une épître au titre long, une plage dans les Hébreux et
-une liste discontinue dans l’Apocalypse sont contrôlées dans les deux thèmes,
-sur ordinateur et mobile portrait/paysage, avant et après ouverture du chapitre.
-Les captures en portrait à 320 pixels confirment le retour à la ligne des
-titres longs sans débordement dans les deux thèmes.
-Les 73 codes de livres de SQLite possèdent chacun un nom complet.
-
-### Corrections éditoriales des Confessions (Moreau, 1864)
-
-`scripts/fix-confessions-citations.py` corrige uniquement les espaces après une
-parenthèse ouvrant un renvoi biblique identifié (208 occurrences), deux doubles
-parenthèses précisément repérées dans le livre VII et le renvoi Exode 32:1–6
-accidentellement partagé entre une fin de liste et le paragraphe suivant.
-Le script ne recherche pas arbitrairement du contenu entre parenthèses : les
-deux doublons et la coupure HTML ont des remplacements littéraux, avec contrôle
-du nombre d’occurrences. Le texte de chaque document est comparé avant/après :
-tous les mots et signes autres que ces deux parenthèses sont conservés dans le
-même ordre. Le fichier de sortie est écrit seulement après ces contrôles.
-
-Les versions web et téléchargement ont été remplacées dans Directus sous leurs
-UUID existants, avec leurs noms, dossiers et associations conservés. Les deux
-EPUB passent EPUBCheck sans erreur ni avertissement. Le défaut HTML n’est pas
-compensé dans le lecteur. Le build renouvelle les URL des fichiers à partir de
-leur date de modification et de leur taille, comme pour les autres éditions.
-Validation de cette correction : 25 tests Node et six scénarios navigateur
-réussis sur les EPUB publics, avec contrôle TypeScript et build réussis.
-
-### Maistre, Augustin et Chrysostome : audit complémentaire
-
-L’EPUB Wikisource original des Considérations contient déjà les appels doubles :
-ils précèdent les scripts de préparation du site. La comparaison avec les pages
-Wikisource actuelles des chapitres I à XI a permis de retirer huit appels
-surnuméraires : II [3], IV [5], VI [2]/[5]/[7], VIII [10], X [2]/[7]. Les notes
-elles-mêmes et leur premier appel sont conservés dans les deux versions.
-Il ne faut pas dédupliquer globalement les numéros : une même note peut avoir
-plusieurs appels légitimes dans un autre ouvrage.
-
-L’audit du lot Augustin/Chrysostome et de Maistre couvre 24 ouvrages ; 20 ont
-reçu une correction, soit 40 fichiers web/téléchargement. Les 1 583 repères de
-pagination identifiés sont retirés. Les courts numéros de versets des commentaires
-et les nombres ambigus sont conservés. Les repères sont supprimés réellement
-dans les versions web comme dans les téléchargements, sans caractères de remplacement.
-Les anciens signets peuvent donc changer de position. Aucune suppression générale du contenu
-entre parenthèses n’est appliquée.
-Les 7 714 caractères de remplacement initialement introduits dans 19 EPUB web
-ont été retirés. Le lecteur ne contient plus de profil ni de routine de masquage
-de la pagination. Les téléchargements étaient déjà nettoyés sans remplacement.
-
-Dans le livre II du Sacerdoce, `II Timoth. XI, 25.` était un renvoi erroné :
-la deuxième épître ne possède pas de chapitre XI. Le texte cité correspond
-à 2 Timothée 2:25–26 ; le renvoi est corrigé dans les deux EPUB.
-
-Les 40 fichiers passent EPUBCheck sans erreur ni avertissement. Le contrôle
-des archives conserve les mots et la ponctuation hors corrections déclarées,
-et vérifie explicitement la conservation des numéros entre parenthèses à la
-fin des citations. Les UUID, noms, dossiers, relations et ordre des éditions
-sont conservés. Les octets publiés ont été comparés par SHA-256 aux fichiers
-validés ; le relevé est dans `EPUB-SOURCE-REPAIRS-2026-10.json`.
-
-Validation du lot et du survol : 20 scénarios navigateur validés (aperçus clair
-et sombre, transfert vers le panneau, note longue, tactile, plein écran,
-corrections Maistre/Sacerdoce, conservation des versets et régressions de lecture),
-25 tests Node réussis, contrôle TypeScript et build réussis. Les captures des
-deux thèmes ont été examinées.
+[Tests des notes](../tests/e2e/all-books-notes.spec.ts) · [Tests des renvois bibliques](../tests/e2e/bible-citation-cases.spec.ts)

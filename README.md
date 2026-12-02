@@ -99,7 +99,7 @@ Les fiches musicales affichent les descriptions Markdown, les tags et les liens 
 
 Pour les collections avec un statut, seuls les éléments `published` sont intégrés ; les ouvrages utilisent le champ `archived` et seuls les livres non archivés sont inclus. Les collections sont lues par pages de 100 éléments afin d’accompagner leur croissance. Les requêtes identiques sont mutualisées pendant le build.
 
-Les œuvres liées à une pyramide Deep Zoom utilisent des vignettes WebP et la visionneuse OpenSeadragon. Les images transitent par `/art-media/` depuis un bucket S3 privé. Le champ Directus, l’import d’originaux et le cache VPS sont décrits dans [Galerie Deep Zoom](docs/ART-DEEP-ZOOM.md).
+Les œuvres liées à une pyramide Deep Zoom utilisent des vignettes WebP et la visionneuse OpenSeadragon. Les images transitent par `/art-media/` depuis un bucket S3 privé. Suivre le [skill d’import](.agents/skills/import-gallery/SKILL.md) pour ajouter ou remplacer une image. Le champ Directus, le relais et le cache VPS sont décrits dans [Galerie Deep Zoom](docs/ART-DEEP-ZOOM.md).
 
 Le catalogue des œuvres propose deux vues statiques : `/oeuvres/selection` (champ entier Directus `artworks.sort` croissant, œuvres non classées à la suite) et `/oeuvres/nouveautes` (date d’ajout décroissante). `/oeuvres` utilise la sélection par défaut. Un changement de tri conserve recherche et tags, et revient à la première page. Le même tri est appliqué au build et aux résultats filtrés avant pagination. Toutes ces variantes ont `/oeuvres` comme canonique ; seul ce dernier figure dans le sitemap. Les vignettes présentent l’œuvre entière dans un cadre carré.
 
@@ -131,7 +131,7 @@ Les réglages et la progression restent dans le `localStorage` du navigateur. Ch
 
 La préparation des pages de couverture et leur dimensionnement sont documentés dans [Couvertures EPUB](docs/EPUB-COVERS.md). Le lecteur préserve leurs styles et leur donne une hauteur égale à sa zone de lecture.
 
-La préparation des dix classiques d’octobre 2026, leurs éditions, droits et contrôles sont documentés dans [LIBRARY-2026-10.md](docs/LIBRARY-2026-10.md).
+Pour préparer et publier les deux éditions d’un ouvrage ou d’une Bible, suivre le [skill EPUB](.agents/skills/prepare-epub/SKILL.md).
 
 Les [notes en surimpression](docs/EPUB-NOTES.md) sont disponibles pour tous les ouvrages préparés, avec appels en exposant et préchargement limité à la partie courante et ses voisines. Les espaces avant `: ; ? !` sont insécables dans les versions web et pour liseuses.
 
@@ -216,8 +216,3 @@ sudo systemctl restart scriptorium.service
 Le build inclut le chemin absolu du snapshot SQLite utilisé pour générer le comparateur ; le serveur retrouve sa base quel que soit son dossier de lancement. Reconstruire puis redémarrer applique une nouvelle base. Si le projet est déplacé, reconstruire pour enregistrer son nouveau chemin. Un `git pull` seul ne déclenche pas le build. Après chaque changement dans Directus, reconstruisez puis redéployez le site.
 
 La CI GitHub exécute automatiquement les contrôles TypeScript, la vérification de la frontière statique et le build sur les pushes vers `main` et les pull requests.
-
-Préparation et références du lot patristique : [docs/PATRISTIC-EPUBS.md](docs/PATRISTIC-EPUBS.md).
-
-Le relevé de mise à jour et l’inventaire comparé au registre npm sont dans
-[docs/NPM-UPGRADE-2026-10.md](docs/NPM-UPGRADE-2026-10.md).

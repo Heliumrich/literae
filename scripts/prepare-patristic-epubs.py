@@ -3,7 +3,7 @@
 
 python scripts/prepare-patristic-epubs.py CATALOG.json INPUT_DIR OUTPUT_DIR
 The catalogue supplies title, author, translator, year, edition and source citations.
-Use EPUBCheck on every result before publication; see docs/PATRISTIC-EPUBS.md.
+Use EPUBCheck on every result before publication; see .agents/skills/prepare-epub/SKILL.md.
 """
 from __future__ import annotations
 

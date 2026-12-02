@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rebuild the supplied Gutenberg, Wikisource and ELG books as clean EPUB 3.
-No network or CMS access. Keep editorial content and source licences; see docs/LIBRARY-2026-10.md.
+No network or CMS access. Keep editorial content and source licences; see .agents/skills/prepare-epub/SKILL.md.
 """
 
 from __future__ import annotations

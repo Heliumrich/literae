@@ -6,8 +6,25 @@ description: Créer ou compléter une fiche d’œuvre dans Directus pour Litera
 # Créer ou compléter une œuvre
 
 1. Identifier l’exemplaire à partir de la notice institutionnelle. Comparer le lieu de conservation, l’inventaire, les dimensions et la date avec le catalogue Directus, surtout si le sujet existe en plusieurs versions. Vérifier la fiche d’artiste et la [créer si nécessaire](../create-artist/SKILL.md).
-2. Renseigner les titres, la date, la technique, les dimensions, le lieu de conservation et les étiquettes. Suivre les [règles d’attribution](../../../docs/ART-DEEP-ZOOM.md#attribuer-une-œuvre) pour les ateliers, les copies et les œuvres d’attribution incertaine. Relever les liens de référence dans le journal du lot.
-3. Pour la galerie, suivre la [procédure Deep Zoom](../../../docs/ART-DEEP-ZOOM.md#importer-depuis-une-url) pour préparer l’image, vérifier la pyramide et associer sa clé à la fiche.
+2. Renseigner les titres, la date, la technique, les dimensions, le lieu de conservation et les étiquettes. Suivre les [règles d’attribution](#attribuer-une-œuvre) pour les ateliers, les copies et les œuvres d’attribution incertaine. Relever les liens de référence dans le journal du lot.
+3. Pour la galerie, suivre la [procédure Deep Zoom](../import-gallery/SKILL.md) pour préparer l’image, vérifier la pyramide et associer sa clé à la fiche.
+
+## Attribuer une œuvre
+
+S’appuyer sur la notice institutionnelle et les sources disponibles. Privilégier le rattachement à l’artiste lorsque le lien avec son atelier ou son œuvre est documenté. Les cas signalés par un astérisque gardent une brève note d’attribution dans la description.
+
+| Cas | Champ `artist` | Astérisque | Description |
+| --- | --- | --- | --- |
+| Œuvre de l’artiste seul ou réalisée avec son atelier | Artiste | Aucun | Mentionner la collaboration lorsqu’elle est documentée. |
+| Œuvre ou reproduction d’un élève ou de l’atelier, sans participation du maître | Artiste | `*` | Préciser l’attribution à l’élève ou à l’atelier. |
+| Copie tardive jugée très fidèle | Artiste | `*` | Indiquer qu’il s’agit d’une copie et identifier le modèle si possible. |
+| Œuvre que l’artiste a probablement exécutée | Artiste | `*` | Expliquer le degré de certitude ou les avis divergents. |
+| Copie tardive moyennement fidèle, composition nouvelle d’un imitateur présentée sous le nom du maître, ou attribution très peu étayée | Artiste inconnu | Aucun | Préciser le rapprochement ou l’ancienne attribution lorsque les sources le permettent. |
+
+Saisir ` *` à la fin de `title_french`. Le code choisit le premier titre renseigné dans l’ordre `title_french`, `title_original`, `title_english`. En l’absence de titre français, placer le signe à la fin du titre retenu. Le site affiche le titre sans le signe et ajoute l’astérisque au nom de l’artiste. [Code d’affichage](../../../src/lib/directus.ts#L113)
+
+- La copie fidèle de la Madone Bridgewater porte ` *` dans `title_french` et reste rattachée à Raphaël. [Fiche publique](https://art.literae.ch/oeuvres/ng-after-raphael-the-madonna-and-child)
+- *La Sainte Famille sous un chêne* reste rattachée à Raphaël. La fiche mentionne le travail avec Giulio Romano. [Fiche publique](https://art.literae.ch/oeuvres/raphael-giulio-sainte-famille-chene)
 
 ## Description
 
