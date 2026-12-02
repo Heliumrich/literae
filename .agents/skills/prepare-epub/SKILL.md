@@ -7,7 +7,7 @@ description: Préparer, vérifier et publier dans Directus les éditions EPUB we
 
 ## Accès Directus
 
-La préparation locale utilise les fichiers source. Pour publier, injecter `DIRECTUS_TOKEN` avec la lecture de `artists` et `books`, l’envoi des fichiers sur `local`, la modification de leurs métadonnées et la création ou la modification de la fiche livre et de ses relations d’éditions. Si l’auteur manque, voir les [accès pour créer sa fiche](../create-artist/SKILL.md#accès-directus).
+La préparation locale utilise les fichiers source. Pour publier, injecter `DIRECTUS_TOKEN` avec la lecture de `artists` et `books`, l’envoi des fichiers sur `local`, la modification de leurs métadonnées et la création ou la modification de la fiche livre et de ses relations d’éditions. Si l’auteur manque, voir les [accès pour créer sa fiche](../create-artist/SKILL.md#accès-directus). Les repères doctrinaux utilisent le même jeton avec les [droits sur les repères et leurs liaisons](../../../docs/AUTHOR-DOGMAS.md#renseigner-les-repères-dun-auteur).
 
 ## Établir et nettoyer la source
 
@@ -40,5 +40,6 @@ python scripts/prepare-reader-epub.py "$travail/source-corrigee.epub" "$travail/
 
 1. Passer EPUBCheck sur les deux fichiers finaux. Comparer le texte et les notes à la source et vérifier la garde, la navigation EPUB 3, le NCX éventuel et les cibles de liens. Dans le web, vérifier la préparation de la note avant le clic et la reprise au même endroit après fermeture.
 2. Réutiliser la fiche d’auteur dans `artists` ou la [créer si nécessaire](../create-artist/SKILL.md). Dans `books`, renseigner titre, présentation, étiquettes, couverture, auteur et les deux relations de fichiers. Le catalogue inclut les livres avec `archived=false`.
-3. Publier les deux EPUB et la couverture sur `local`, contrôler les octets publics et apparier les éditions avec les UUID réciproques. [Envoi et relations Directus](../../../docs/EPUB-ASSET-PUBLICATION.md)
-4. Reconstruire avec `npm run build`. Vérifier le catalogue, la fiche, le lien d’auteur, la garde, le sommaire, l’ouverture d’une note et le téléchargement dans un navigateur vierge. Après déploiement, vérifier la fiche publique avec les fichiers réellement servis. Garder les EPUB, les journaux et les jetons hors de Git.
+3. Pour chaque nouvel auteur de la bibliothèque, vérifier ses repères doctrinaux et établir les liaisons documentées. Chercher d’abord un repère existant qui convient et contrôler les liaisons déjà présentes. [Repères doctrinaux des auteurs](../../../docs/AUTHOR-DOGMAS.md#renseigner-les-repères-dun-auteur)
+4. Publier les deux EPUB et la couverture sur `local`, contrôler les octets publics et apparier les éditions avec les UUID réciproques. [Envoi et relations Directus](../../../docs/EPUB-ASSET-PUBLICATION.md)
+5. Reconstruire avec `npm run build`. Vérifier le catalogue, la fiche, le lien d’auteur, les repères doctrinaux, la garde, le sommaire, l’ouverture d’une note et le téléchargement dans un navigateur vierge. Après déploiement, vérifier la fiche publique avec les fichiers réellement servis. Garder les EPUB, les journaux et les jetons hors de Git.
