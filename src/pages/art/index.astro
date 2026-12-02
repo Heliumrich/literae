@@ -41,7 +41,7 @@ const heroSizes = [
         <div class="art-hero-image">
           {
             featuredImage && featured ? (
-              <a href={`/oeuvres/${featured.slug}`}>
+              <a href={`/oeuvres/${featured.slug}`} aria-label={`Voir ${getArtworkTitle(featured)}`}>
                 <img
                   src={featuredImage.src}
                   srcset={featuredImage.srcset}
@@ -52,10 +52,7 @@ const heroSizes = [
                   loading="eager"
                   fetchpriority="high"
                 />
-                <span>
-                  {getArtworkTitle(featured)}
-                  {featured.year ? ` · ${featured.year}` : ""}
-                </span>
+                <span class="hero-caption">{getArtworkTitle(featured)}{featured.year ? `, ${featured.year}` : ""}</span>
               </a>
             ) : (
               <Fleur class="text-gold" />
@@ -175,20 +172,6 @@ const heroSizes = [
   .art-hero-image > :global(svg) {
     width: 7rem;
     opacity: 0.45;
-  }
-
-  .art-hero-image span {
-    position: absolute;
-    right: 1.5rem;
-    bottom: 1.4rem;
-    left: 1.5rem;
-    padding-top: 0.7rem;
-    border-top: 1px solid rgba(255, 250, 240, 0.65);
-    color: #fffaf0;
-    font-family: var(--type-ui);
-    font-size: 0.68rem;
-    letter-spacing: 0.04em;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
   }
 
   .art-gateways {

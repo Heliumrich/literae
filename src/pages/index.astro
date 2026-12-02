@@ -93,19 +93,10 @@ const gestures = [
                   loading="eager"
                   fetchpriority="high"
                 />
+                <span class="hero-caption">{getArtworkTitle(featured)}{featured.year ? `, ${featured.year}` : ""}</span>
               </a>
             ) : (
               <Fleur class="hero-fleur text-gold" title="Literae" />
-            )
-          }
-          {
-            featured && (
-              <p class="hero-caption">
-                <span>Œuvre choisie</span>
-                <a href={`${ART_BASE}/oeuvres/${featured.slug}`}>
-                  {getArtworkTitle(featured)}{featured.year ? `, ${featured.year}` : ""}
-                </a>
-              </p>
             )
           }
         </div>
@@ -297,29 +288,6 @@ const gestures = [
     opacity: 0.34;
   }
 
-  .hero-caption {
-    position: absolute;
-    z-index: 2;
-    right: 1.5rem;
-    bottom: 1.5rem;
-    left: 1.5rem;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid rgba(255, 250, 240, 0.62);
-    color: #fffaf0;
-    font-size: 0.8rem;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
-  }
-
-  .hero-caption span {
-    font-family: var(--type-ui);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
   .verse-band {
     border-bottom: 1px solid var(--border);
     background: var(--card);
@@ -487,12 +455,6 @@ const gestures = [
   }
 
   @media (max-width: 600px) {
-    .hero-caption {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
     .verse-grid {
       grid-template-columns: 1fr;
       gap: 1.2rem;

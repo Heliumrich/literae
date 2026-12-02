@@ -85,6 +85,17 @@
   padding-block: var(--editorial-section-space);
 }
 
+.hero-caption {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 1.5rem;
+  inset-block-end: 0.65rem;
+  color: #fffaf0;
+  font-size: 0.8rem;
+  text-align: end;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
