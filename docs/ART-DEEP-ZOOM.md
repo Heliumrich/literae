@@ -37,7 +37,7 @@ Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` pren
 Pour les métadonnées et la rédaction, suivre [Créer une œuvre](../.agents/skills/create-artwork/SKILL.md). Si l’artiste n’a pas encore de fiche, suivre [Créer un artiste](../.agents/skills/create-artist/SKILL.md).
 
 1. Identifier l’œuvre d’après la notice institutionnelle. Comparer le titre, le lieu de conservation et les dimensions à ceux du catalogue Directus, particulièrement quand un sujet existe en plusieurs versions. Appliquer les [règles d’attribution](#attribuer-une-œuvre) si la fiche mentionne un atelier, une copie ou une attribution incertaine.
-2. Réserver un UUID pour la fiche et utiliser `dezoomify-rs` au niveau maximal avec une sortie PNG dans un dossier de travail. Avec plusieurs images proposées, choisir l’index correspondant à la vue de l’œuvre. Vérifier les dimensions et l’intégrité du PNG avant de le tuiler. Pour les grands scans, réserver également l’espace nécessaire aux deux fichiers intermédiaires non compressés de libvips.
+2. Traiter une œuvre à la fois. Réserver un UUID pour la fiche et utiliser `dezoomify-rs` au niveau maximal avec une sortie PNG dans un dossier de travail. Avec plusieurs images proposées, choisir l’index correspondant à la vue de l’œuvre. Vérifier les dimensions et l’intégrité du PNG avant de le tuiler. Pour les grands scans, réserver également l’espace nécessaire aux deux fichiers intermédiaires non compressés de libvips.
 
    ```bash
    dezoomify-rs --largest --parallelism 8 --min-interval 80ms --retries 2 "$url" "$travail/original.png"
@@ -52,7 +52,7 @@ Pour les métadonnées et la rédaction, suivre [Créer une œuvre](../.agents/s
 
 Si la notice est indisponible mais que le musée fournit une URL de tuile Deep Zoom, vérifier le répertoire, le dernier niveau, les limites de sa grille et le recouvrement. Pour le Prado, le paramètre `?v=…` peut être retiré après avoir confirmé que les deux URL renvoient le même JPEG. Un descripteur DZI local avec `Url` pointant vers le répertoire public permet à `dezoomify-rs` d’assembler la source en conservant le recouvrement. Les tuiles du Prado ont un pas de 254 px avec 1 px de recouvrement. Calculer la largeur et la hauteur à partir des tuiles de bord.
 
-Pour remplacer une pyramide, conserver l’UUID de l’œuvre et publier une nouvelle version. Après modification de `deep_zoom_key` et reconstruction du site, vérifier que les pages et les autres fiches Directus ne référencent plus l’ancienne clé avant toute suppression demandée. Vérifier l’UUID, l’empreinte de version et la liste des objets à supprimer. Limiter la suppression au préfixe complet `<uuid>/<ancienne-empreinte>/`.
+Pour remplacer une pyramide, conserver l’UUID de l’œuvre et publier une nouvelle version. Après modification de `deep_zoom_key` et reconstruction du site, vérifier que les pages et les autres fiches Directus ne référencent plus l’ancienne clé avant toute suppression demandée. Vérifier l’UUID, l’empreinte de version et la liste des objets à supprimer. Limiter le débit des suppressions S3 et cibler uniquement le préfixe complet `<uuid>/<ancienne-empreinte>/`.
 
 ### Attribuer une œuvre
 
