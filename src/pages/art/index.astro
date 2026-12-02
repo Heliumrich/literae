@@ -112,14 +112,15 @@ const heroSizes = [
     display: grid;
     grid-template-columns: minmax(0, 0.92fr) minmax(20rem, 1.08fr);
     align-items: stretch;
-    min-height: calc(100dvh - var(--site-header-height) - 1px);
+    /* Keep the artwork and copy stable while mobile browser bars move. */
+    min-height: calc(100svh - var(--site-header-height) - 1px);
   }
 
   .art-hero-copy {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: clamp(1rem, 5dvh, 4rem) clamp(1.5rem, 4vw, 4rem) clamp(1rem, 5dvh, 4rem) 0;
+    padding: clamp(1rem, 5svh, 4rem) clamp(1.5rem, 4vw, 4rem) clamp(1rem, 5svh, 4rem) 0;
   }
 
   .art-eyebrow {
@@ -130,19 +131,19 @@ const heroSizes = [
 
   .art-hero h1 {
     margin-top: 1rem;
-    font-size: clamp(2rem, min(7vw, 9dvh), 6.8rem);
+    font-size: clamp(2rem, min(7vw, 9svh), 6.8rem);
   }
 
   .art-hero-copy > p:not(.eyebrow) {
     max-width: 32rem;
-    margin-top: clamp(.75rem, 2dvh, 2rem);
+    margin-top: clamp(.75rem, 2svh, 2rem);
     color: var(--text-muted);
-    font-size: clamp(.9rem, 1.7dvh, 1.16rem);
+    font-size: clamp(.9rem, 1.7svh, 1.16rem);
   }
 
   .art-hero-copy .editorial-button {
     align-self: flex-start;
-    margin-top: clamp(.75rem, 2dvh, 2.2rem);
+    margin-top: clamp(.75rem, 2svh, 2.2rem);
   }
 
   .art-hero-image {
@@ -310,7 +311,7 @@ const heroSizes = [
   @media (orientation: landscape) and (max-width: 700px) and (max-height: 600px) {
     .art-hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
     .art-hero-copy { padding: .25rem 1rem .25rem 0; }
-    .art-hero h1 { font-size: clamp(1.5rem, 8dvh, 2rem); }
+    .art-hero h1 { font-size: clamp(1.5rem, 8svh, 2rem); }
     .art-hero-copy > p:not(.eyebrow) { margin-top: .5rem; font-size: .85rem; line-height: 1.4; }
     .art-hero-copy .editorial-button { margin-top: .5rem; }
   }
