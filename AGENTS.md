@@ -42,4 +42,5 @@ conserver le NCX synchronisé comme secours pour les anciennes liseuses.
 
 - Les pyramides utilisent un bucket S3 privé dédié et le relais `/art-media/`. Voir la [procédure galerie](docs/ART-DEEP-ZOOM.md).
 - Pour un lot de liens institutionnels, suivre [l’import depuis une URL](docs/ART-DEEP-ZOOM.md#importer-depuis-une-url). Traiter une œuvre à la fois et attacher sa `deep_zoom_key` dans Directus après vérification.
+- À la fin de chaque lot d’ajouts, générer puis appliquer le plan de [recalcul de la sélection](docs/ART-SELECTION.md#exécution) avant de reconstruire le site.
 - Limiter le débit des suppressions sur S3 et vérifier les références dans Directus et sur les pages prérendues servies en production avant de retirer des fichiers.
