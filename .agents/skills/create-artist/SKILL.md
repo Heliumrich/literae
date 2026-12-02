@@ -6,12 +6,16 @@ description: Créer ou compléter une fiche d’artiste dans Directus pour Liter
 # Créer ou compléter un artiste
 
 1. Rechercher le nom, les variantes et le slug dans `artists`. Réutiliser la fiche existante quand elle correspond à la personne. Consulter quatre ou cinq notices publiées pour reprendre les conventions du site et vérifier les informations dans des sources historiques, des catalogues de musées ou des notices d’autorité.
-2. Renseigner le nom d’usage, le slug, le type, les dates attestées, les étiquettes et le portrait selon les conventions de la collection. Pour le portrait, relever l’auteur, la provenance et les conditions de réutilisation.
+2. Renseigner le nom d’usage, le slug, le type, les dates attestées et les étiquettes selon les conventions de la collection.
 3. Écrire en français dans un registre soutenu et solennel, avec une retenue inspirée du Grand Siècle. Prendre appui sur des faits précis comme une commande, une école ou un tournant de carrière.
 
 ## Accès Directus
 
 Pour publier via l’API, injecter `DIRECTUS_TOKEN` avec les droits de lecture et de création ou de modification nécessaires dans `artists`. Pour un nouveau portrait, ajouter le droit d’envoyer un fichier dans le dossier Directus prévu.
+
+## Portrait d’un artiste de la galerie
+
+Consulter l’image d’en-tête de sa fiche Wikipédia et la légende ou la notice liée. La retenir seulement si une source identifie un **autoportrait attesté**. Un tableau de l’artiste peut représenter un autre sujet, et un autoportrait présumé reste incertain. Vérifier les crédits et les conditions de réutilisation. Si aucun autoportrait convenable ne ressort des sources déjà consultées, laisser `photo` vide sur la nouvelle fiche et indiquer son nom dans la conversation. [Préparation et envoi WebP dans Directus](../../../docs/DIRECTUS-IMAGES.md)
 
 ## Description courte
 

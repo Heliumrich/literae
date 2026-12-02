@@ -21,18 +21,22 @@ Vérifier les noms, dates et titres d’œuvres dans les notices d’autorité d
 
 - Lier les compositeurs nommés qui structurent le programme, le chef crédité et les orchestres, chœurs, ensembles ou communautés qui assurent l’essentiel de l’interprétation. Un même ensemble peut couvrir plusieurs fonctions. Si le disque distingue le chœur et l’orchestre, suivre cette distinction.
 - Pour les chanteurs et instrumentistes individuels, réserver une fiche au soliste principal dont le parcours est documenté. Citer dans la notice les autres solistes et leurs voix ou instruments lorsque les crédits éclairent l’enregistrement.
-- Chercher dans `musical_artists` par nom, variantes et slug. Pour chaque nouvelle fiche, renseigner `name`, `slug`, `types`, `description`, `tags` et les liens officiels confirmés dans `website`, `youtube` et `spotify`. Choisir un portrait autorisé pour `image` lorsqu’il est disponible.
+- Chercher dans `musical_artists` par nom, variantes et slug. Pour chaque nouvelle fiche, renseigner `name`, `slug`, `types`, `description`, `tags` et les liens officiels confirmés dans `website`, `youtube` et `spotify`.
 - Écrire en français un paragraphe soutenu et sobre qui situe la personne ou l’ensemble. Évoquer une formation, une fondation, un répertoire, une étape du parcours ou une manière d’interpréter, selon les faits attestés. Les `types` décrivent l’activité générale de l’artiste.
 
 Exemples de notices d’un chef et d’un chœur. [Trevor Pinnock](https://literae.ch/musique/artistes/trevor-pinnock) · [Monteverdi Choir](https://literae.ch/musique/artistes/monteverdi-choir)
 
 ## Rédiger la fiche d’album
 
-1. Renseigner `title`, `slug`, `description`, `tags` et les liens dans `spotify_url` et `youtube_url`. Ajouter la pochette de l’édition dans `cover_image` après avoir vérifié sa provenance et ses droits. Saisir la date ou la période de composition attestée dans `creation_year` et l’année de parution de l’édition décrite dans `release_year`.
+1. Renseigner `title`, `slug`, `description`, `tags` et les liens dans `spotify_url` et `youtube_url`. Saisir la date ou la période de composition attestée dans `creation_year` et l’année de parution de l’édition décrite dans `release_year`.
 2. Rédiger un ou deux paragraphes en français soutenu. Situer l’œuvre, son époque, son usage liturgique ou son texte si pertinent, puis préciser ce qui distingue cet enregistrement, ses interprètes et les circonstances documentées. Citer les solistes complémentaires en prose si leur présence est utile.
 3. Ajouter à `description` la section Markdown `### Liste des titres` et une liste numérotée complète dans l’ordre de l’édition. Garder les titres de la source, ses mouvements et, au besoin, des sous-titres par partie ou disque. Pour une vidéo intégrale, ajouter les horodatages vérifiés. Comparer le nombre de pistes, leur ordre et les reprises avec la source.
 
 Exemples d’une vidéo intégrale et d’un album réparti en plusieurs parties. [Jubilate Deo](https://literae.ch/musique/albums/jubilate-deo-floriani) · [Messiah](https://literae.ch/musique/albums/messiah-hwv-56-pinnock)
+
+## Portraits et pochettes
+
+Prendre les images immédiatement disponibles dans les pages déjà consultées pour la fiche, notamment les notices BnF, MusicBrainz, le label ou le site officiel, ou regarder la fiche Wikipédia. Vérifier l’identité de l’artiste ou l’édition exacte de la pochette, ainsi que les conditions de réutilisation. Si aucune image ne convient à l’issue de ce contrôle, poursuivre la création avec le champ vide et indiquer dans la conversation les artistes ou albums auxquels il manque une image. [Champs, préparation et envoi WebP dans Directus](../../../docs/DIRECTUS-IMAGES.md)
 
 ## Lier les rôles et vérifier
 
