@@ -90,7 +90,7 @@ test('navigation, nouveautés, filtres, grille/liste et tri', async ({ page }) =
   await expect(page.locator('#catalog-empty')).toContainText('Aucun ouvrage');
   await page.getByRole('button', { name: 'Effacer les filtres', exact: true }).click();
   await expect(page.locator('#catalog-grid .book-card')).toHaveCount(Math.min(40, catalogCount));
-  const person = await page.request.get(`${LOCAL_ORIGIN}/personalites/aurelius-augustinus`);
+  const person = await page.request.get(`${LOCAL_ORIGIN}/personnalites/aurelius-augustinus`);
   expect(await person.text()).toContain('Ouvrages de saint Augustin');
   expect(await person.text()).toContain(`https://literae.ch${bookPath}`);
 });
@@ -102,11 +102,15 @@ test('préserve la couverture et épure le plein écran sans recréer les pages 
   expect(cover).toBeTruthy();
   const height = await page.locator('[data-reader="viewport"]').evaluate(el => el.clientHeight);
   await expect.poll(() => cover!.locator('body').evaluate(el => el.getBoundingClientRect().height)).toBe(height);
-  if (await cover!.locator('.literae-cover').count()) {
-    const image = cover!.locator('.literae-cover img');
+  const image = cover!.locator('.literae-cover img');
+  const illustration = cover!.locator('.literae-cover svg');
+  if (await image.count()) {
     await expect(image).toHaveAttribute('src', /^(blob:|.*cover-classic\.jpg$)/);
     await expect(image).toHaveCSS('object-fit', 'contain');
     await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1200);
+  } else if (await illustration.count()) {
+    await expect(illustration).toBeVisible();
+    await expect(illustration.locator('title')).toContainText('Confessions');
   } else {
     await expect(cover!.locator('.title-top')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(cover!.locator('.title-top')).toHaveCSS('text-align', 'center');
@@ -119,6 +123,9 @@ test('préserve la couverture et épure le plein écran sans recréer les pages 
   await expect(page.locator('.reader-toolbar')).toBeHidden();
   await expect(page.locator('.reader-download')).toBeHidden();
   await expect(page.locator('.reader-footer')).toBeVisible();
+  const heightOf = (selector: string) => page.locator(selector).evaluate(node => node.getBoundingClientRect().height);
+  expect(await heightOf('.reader-footer')).toBe(await heightOf('[data-reader="previous"]'));
+  expect(await heightOf('.reader-footer')).toBe(await heightOf('[data-reader="next"]'));
   await page.evaluate(() => document.exitFullscreen());
   await expect(page.locator('.reader-toolbar')).toBeVisible();
 });
@@ -246,6 +253,12 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
       expect(fontRequests.some(url => url.includes('literata'))).toBe(true);
       expect(fontRequests.some(url => url.includes('lora') || url.includes('libre-baskerville'))).toBe(false);
       expect(await frame.locator('h2').first().evaluate(node => getComputedStyle(node).fontFamily)).toBe(headingFont);
+      const fontSelect = page.locator('[data-reader="font"]');
+      await expect(fontSelect.locator('option').last()).toHaveText('OpenDyslexic (dyslexie)');
+      const dyslexicFont = page.waitForResponse(response => response.url().includes('/reader-fonts/opendyslexic-400-normal.woff2'));
+      await fontSelect.selectOption('opendyslexic');
+      await expect(frame.locator('p').first()).toHaveCSS('font-family', /OpenDyslexic/);
+      expect((await dyslexicFont).status()).toBe(200);
       await page.locator('[data-reader="size"]').fill('25');
       await page.locator('[data-reader="margin"]').fill('48');
       await page.locator('[data-reader="justify"]').check();

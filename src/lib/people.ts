@@ -9,7 +9,7 @@ export const PERSON_TYPES = [
 export type PersonTypeKey = (typeof PERSON_TYPES)[number]["key"];
 
 export function personWorksPageHref(slug: string, page: number) {
-  return `/personalites/${encodeURIComponent(slug)}${page > 1 ? `/page/${page}` : ''}#created-collection`;
+  return `/personnalites/${encodeURIComponent(slug)}${page > 1 ? `/page/${page}` : ''}#created-collection`;
 }
 
 function fold(value: string) {

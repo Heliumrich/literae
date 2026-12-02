@@ -109,7 +109,7 @@ Le [guide de la sélection](docs/ART-SELECTION.md) décrit les groupes d’artis
 
 La visionneuse propose les boutons de zoom, la molette, le pincement tactile et le déplacement par glissement. À tout niveau de zoom, l’image se déplace par pas d’un pixel du canvas et les tuiles se déplacent ensemble. À 100 %, chaque pixel de l’image correspond à un pixel du canvas. Les listes utilisent deux bandeaux suivant le thème. La fiche d’une œuvre conserve des commandes flottantes et toute la surface pour l’image.
 
-Les collections d’œuvres sur les fiches des artistes sont paginées par 20, avec des pages statiques `/personalites/{slug}/page/{numero}`. La navigation fonctionne sans JavaScript et la visionneuse conserve l’ensemble de la collection, dont les seules métadonnées sont intégrées à la page.
+Les collections d’œuvres sur les fiches des artistes sont paginées par 20, avec des pages statiques `/personnalites/{slug}/page/{numero}`. La navigation fonctionne sans JavaScript et la visionneuse conserve l’ensemble de la collection, dont les seules métadonnées sont intégrées à la page.
 
 La visionneuse du catalogue et des collections d’une personnalité précharge l’aperçu suivant. Depuis une fiche d’œuvre, elle utilise une vue épurée, sans légende ni navigation. Le bouton **Épique**, réservé aux œuvres attribuées à Gustave Doré, applique une courbe en S côté navigateur. Le lien Dezoomify permet de recomposer les tuiles sur l’appareil du visiteur.
 
@@ -123,7 +123,7 @@ Les notices des livres non archivés sont générées au build. En l’absence d
 
 Le navigateur charge directement l’EPUB de lecture sélectionné depuis `/assets/<UUID>` sur Directus, en accès public et sans cookie ni jeton. Aucun EPUB n’est téléchargé ou copié pendant le build. Un paramètre de révision issu des métadonnées du fichier renouvelle le cache HTTP si l’asset est modifié. Le CMS doit autoriser l’origine exacte du site dans son CORS (`https://literae.ch` en production, avec `Vary: Origin`). En développement local, autorisez aussi l’origine locale utilisée. Les libellés utilisent le contenu entre parenthèses du titre du fichier dans Directus (ou du nom de téléchargement si le titre manque). Sans parenthèses, le nom complet sans extension est affiché.
 
-Le lecteur EPUB.js utilise le défilement continu et le sommaire de l’ouvrage. Le sommaire utilise un panneau hiérarchique : le titre ouvre directement le passage et une flèche distincte déplie les enfants. Les branches ouvertes sont conservées en mémoire par édition pendant la visite de la page, sans stockage persistant. Les XHTML voisin précédent et suivant sont préchargés ; les vues éloignées sont libérées par le gestionnaire continu. Les scripts contenus dans les EPUB restent désactivés. La police du corps, la taille, les marges, la justification et le fond sont réglables. « Orthographe modernisée », activée par défaut sous la césure, remplace les s longs (`ſ`) par `s` à l’affichage ; la désactivation restitue le texte d’origine, sans modifier les fichiers ni les offsets CFI. Le fond automatique suit le thème du site ; Blanc, Crème, Nuit et Noir OLED fixent aussi une couleur de texte lisible. Les titres conservent leur police. Literata, Lora et Libre Baskerville sont auto-hébergées en WOFF2, avec variantes latines normale/italique et licences OFL ; leurs fichiers ne sont demandés qu’à la sélection, hors du précache du comparateur.
+Le lecteur EPUB.js utilise le défilement continu et le sommaire de l’ouvrage. Le sommaire utilise un panneau hiérarchique : le titre ouvre directement le passage et une flèche distincte déplie les enfants. Les branches ouvertes sont conservées en mémoire par édition pendant la visite de la page, sans stockage persistant. Les XHTML voisin précédent et suivant sont préchargés ; les vues éloignées sont libérées par le gestionnaire continu. Les scripts contenus dans les EPUB restent désactivés. La police du corps, la taille, les marges, la justification et le fond sont réglables. « Orthographe modernisée », activée par défaut sous la césure, remplace les s longs (`ſ`) par `s` à l’affichage ; la désactivation restitue le texte d’origine, sans modifier les fichiers ni les offsets CFI. Le fond automatique suit le thème du site ; Blanc, Crème, Nuit et Noir OLED fixent aussi une couleur de texte lisible. Les titres conservent leur police. Literata, Lora, Libre Baskerville et OpenDyslexic sont auto-hébergées en WOFF2, en romain et en italique, sous licence OFL. Le lecteur charge leurs fichiers à la sélection.
 
 Les réglages et la progression restent dans le `localStorage` du navigateur. Chaque fichier EPUB a son propre signet CFI, identifié par l’UUID Directus complet (36 caractères, sans troncature ni dépendance au nom du fichier ou à l’URL). Une traduction jamais ouverte commence au début ; revenir sur une traduction reprend uniquement son propre signet. Le dernier choix d’édition est mémorisé séparément pour chaque livre. L’ancien signet commun est récupéré uniquement pour le fichier auquel il appartenait. Aucun compte ni synchronisation entre appareils n’est utilisé. Le lecteur signale si le navigateur refuse la sauvegarde. La bibliothèque n’est pas incluse dans le mode hors ligne de la PWA du comparateur.
 
@@ -182,7 +182,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 | `/scriptorium/bibliotheque` et `/scriptorium/bibliotheque/[slug]` | Catalogue des ouvrages et lecteur EPUB |
 | `/art` | Accueil local de la galerie |
 | `/oeuvres` et `/oeuvres/[slug]` | Catalogue et fiches d’œuvres |
-| `/personalites` et `/personalites/[slug]` | Catalogue et notices biographiques |
+| `/personnalites` et `/personnalites/[slug]` | Catalogue et notices biographiques |
 | `/prieres` et `/prieres/[slug]` | Mémento et lectures bilingues |
 | `/calendrier` | Calendrier liturgique, espace réservé |
 | `/musique` | Accueil de la collection musicale |
@@ -191,7 +191,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 | `/a-propos` | Présentation et colophon |
 | `/api/bible/verses` | Seule route exécutée côté serveur |
 
-Les anciennes URLs sous `/art/oeuvres`, `/art/personalites`, `/art/artworks` et `/art/artists` sont conservées sous forme de redirections.
+Les anciennes adresses `/personalites` et `/art/personalites` redirigent vers `/personnalites`, comme les anciennes fiches et leurs pages de collection. Les adresses historiques `/art/personnalites`, `/art/oeuvres`, `/art/artworks` et `/art/artists` redirigent aussi vers les catalogues correspondants.
 
 ## Déploiement
 

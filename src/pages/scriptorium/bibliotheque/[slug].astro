@@ -23,7 +23,7 @@ const { book, dogmas } = Astro.props;
       <header class="book-intro">
         <p class="eyebrow">Lire · La bibliothèque</p>
         <h1>{book.title}</h1>
-        {book.author && <p class="book-author"><a href={`${ART_BASE}/personalites/${book.author.slug}`}>{book.author.name}</a></p>}
+        {book.author && <p class="book-author"><a href={`${ART_BASE}/personnalites/${book.author.slug}`}>{book.author.name}</a></p>}
         {book.author && <AuthorDogmas points={dogmas} author={book.author.name} />}
         {book.description && <p class="book-lead">{book.description}</p>}
         {book.tags.length > 0 && <ul class="book-tags">{book.tags.map(tag => <li><a class="tag-pill" href={`/scriptorium/bibliotheque?tags=${encodeURIComponent(tag)}`}>{tag}</a></li>)}</ul>}

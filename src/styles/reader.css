@@ -54,6 +54,23 @@
 .reader-settings[open] summary { border-color: var(--gold); }
 .epub-reader:fullscreen > :not(.reader-viewport):not(.reader-footer) { display: none !important; }
 .epub-reader:fullscreen .reader-viewport { min-height: 0; }
+.epub-reader:fullscreen .reader-footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  flex: none;
+  align-items: stretch;
+  gap: .5rem;
+  padding: 0 max(.5rem, env(safe-area-inset-right)) 0 max(.5rem, env(safe-area-inset-left));
+  border-top: 0;
+  box-shadow: inset 0 1px var(--border);
+}
+.epub-reader:fullscreen .reader-footer > p {
+  align-self: center;
+  order: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 /* Native modal remains inside the fullscreen reader's top layer. */
 .reader-note-dialog { position: fixed; inset: 0; margin: auto; width: min(42rem, calc(100% - 1.5rem)); max-height: min(75svh, 42rem); padding: 0; border: 1px solid var(--border); border-radius: 3px; background: var(--card); color: var(--text); }

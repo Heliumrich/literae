@@ -47,7 +47,7 @@ const dates =
 >
   <main>
     <div class="page-wrap">
-      <a href="/personalites" class="detail-back">← Toutes les personnalités</a>
+      <a href="/personnalites" class="detail-back">← Toutes les personnalités</a>
 
       <article class="person-hero">
         <div class="person-portrait">
@@ -76,7 +76,7 @@ const dates =
             {types.length > 0 ? types.map((type, index) => (
               <>
                 {index > 0 && (index === types.length - 1 ? " et " : ", ")}
-                <a href={`/personalites?types=${type}`}>{personTypeLabel(type)}</a>
+                <a href={`/personnalites?types=${type}`}>{personTypeLabel(type)}</a>
               </>
             )) : "Personnalité"}
           </p>
@@ -92,7 +92,7 @@ const dates =
           {tags.length > 0 && (
             <ul class="person-taxonomy">
               {tags.map((tag: string) => (
-                <li><a href={`/personalites?tags=${encodeURIComponent(tag)}`}>{tag}</a></li>
+                <li><a href={`/personnalites?tags=${encodeURIComponent(tag)}`}>{tag}</a></li>
               ))}
             </ul>
           )}
@@ -319,6 +319,8 @@ const dates =
     max-width: 47rem;
     color: var(--text-muted);
     font-size: 1.05rem;
+    text-align: justify;
+    hyphens: auto;
   }
 
   .biography-markdown :global(p) { white-space: pre-line; }

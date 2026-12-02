@@ -27,6 +27,6 @@ Relier le parcours de vie au cheminement artistique. Évoquer la formation, les 
 
 Préciser la religion et la confession lorsqu’elles sont attestées, en nommant par exemple le catholicisme, le luthéranisme ou l’appartenance à une Église réformée. Distinguer l’éducation religieuse, la pratique connue, une conversion et les changements d’appartenance au fil de la vie. Évoquer la franc-maçonnerie, une dissidence ou une controverse doctrinale si les sources l’établissent. Les commandes religieuses et le sujet des tableaux renseignent sur le contexte de travail. La confession personnelle se vérifie par des sources biographiques. Signaler une incertitude quand les sources divergent ou restent lacunaires.
 
-Rédiger la biographie en Markdown et placer les liens de référence à la fin. Pour un lot consacré à `WIP`, vérifier la valeur exacte du champ avant écriture et reprendre uniquement les champs demandés.
+Rédiger la biographie en Markdown. Dans la notice publiée, réserver les liens aux fiches Literae. Pour chaque artiste, saint ou personnalité citée, vérifier si sa fiche est publiée dans Directus et lier son nom à son URL, par exemple `https://art.literae.ch/personnalites/raphael`. Présenter les sources externes dans la conversation. Pour un lot consacré à `WIP`, vérifier la valeur exacte du champ avant écriture et reprendre uniquement les champs demandés.
 
 Pour l’arrivée d’un auteur dans la bibliothèque, vérifier et lier ses [repères doctrinaux](../../../docs/AUTHOR-DOGMAS.md#renseigner-les-repères-dun-auteur).

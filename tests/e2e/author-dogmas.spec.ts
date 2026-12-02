@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-const BOSSUET = '/personalites/jacques-benigne-bossuet';
-const MAISTRE = '/personalites/joseph-de-maistre';
+const BOSSUET = '/personnalites/jacques-benigne-bossuet';
+const MAISTRE = '/personnalites/joseph-de-maistre';
 test.beforeEach(async ({ context }) => {
   await context.route('https://api.literae.ch/**', route => route.abort());
 });
@@ -26,7 +26,7 @@ test.describe('ordinateur', () => {
         expect((await page.locator('.author-dogmas').boundingBox())!.height).toBeLessThan(150);
       }
     }
-    await page.goto('/personalites/gustave-dore');
+    await page.goto('/personnalites/gustave-dore');
     await expect(page.locator('.author-dogmas')).toHaveCount(0);
   });
   test('le survol permet de lire et rejoindre le panneau, le clic le fixe, Échap le ferme', async ({ page }) => {

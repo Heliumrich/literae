@@ -78,7 +78,7 @@ test('le tri reste appliqué pendant la pagination et après rechargement', asyn
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://literae.ch${PAGE_TWO}`);
 });
 
-for (const [path, origin] of [[LIBRARY, 'https://literae.ch'], [PAGE_TWO, 'https://literae.ch'], ['/oeuvres', 'https://art.literae.ch'], ['/personalites', 'https://art.literae.ch']]) {
+for (const [path, origin] of [[LIBRARY, 'https://literae.ch'], [PAGE_TWO, 'https://literae.ch'], ['/oeuvres', 'https://art.literae.ch'], ['/personnalites', 'https://art.literae.ch']]) {
   test(`canonique sans filtres dans le HTML de ${path}`, async ({ request }) => {
     for (const query of ['', '?tags=Saint&mode=or&q=test&sort=title&view=list&p=2']) {
       const response = await request.get(path + query);

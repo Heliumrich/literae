@@ -24,7 +24,7 @@ const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const isArtPath =
   pathname === "/art" ||
   pathname.startsWith("/oeuvres") ||
-  pathname.startsWith("/personalites");
+  pathname.startsWith("/personnalites");
 const canonicalPath = explicitCanonicalPath || (pathname === "/art" ? "/" : pathname);
 const canonical = new URL(canonicalPath, `${isArtPath ? ART_ORIGIN : MAIN_ORIGIN}/`).href;
 ---

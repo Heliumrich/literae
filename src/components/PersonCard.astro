@@ -9,7 +9,7 @@ interface Props {
   basePath?: string;
 }
 
-const { person, index = 99, basePath = "/personalites" } = Astro.props;
+const { person, index = 99, basePath = "/personnalites" } = Astro.props;
 const src = getAssetURL(fileIdOf(person.photo), "thumbnail");
 const role = formatPersonRoles(parsePersonTypes(person.type));
 ---

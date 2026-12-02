@@ -54,7 +54,7 @@ const gestures = [
   title="Literae"
   description="Un atelier catholique francophone pour lire la Sainte Écriture, contempler l’art chrétien et prier avec les mots de l’Église."
 >
-  <main>
+  <main class="home">
     <section class="hero">
       <div class="page-wrap hero-grid">
         <div class="hero-copy">
@@ -191,7 +191,17 @@ const gestures = [
 </BaseLayout>
 
 <style>
-  .recent-books { padding-block: clamp(4rem, 8vw, 7rem); border-block: 1px solid var(--border); }
+  .home {
+    --home-section-space: clamp(2rem, 4.5vw, 4rem);
+  }
+
+  .recent-books,
+  .gestures,
+  .future {
+    padding-block: var(--home-section-space);
+  }
+
+  .recent-books { border-block: 1px solid var(--border); }
   .hero {
     overflow: hidden;
     border-bottom: 1px solid var(--border);
@@ -220,7 +230,7 @@ const gestures = [
     width: clamp(4rem, 5vw, 5rem);
     aspect-ratio: 1;
     background: var(--gold);
-    mask: url("/cross-potent.svg") center / contain no-repeat;
+    mask: url("/maltese-cross-heraldry.svg") center / contain no-repeat;
     opacity: 0.08;
     content: "";
     pointer-events: none;
@@ -361,12 +371,6 @@ const gestures = [
     font-size: 0.76rem;
   }
 
-  .gestures,
-  .future {
-    padding-top: clamp(5rem, 9vw, 8rem);
-    padding-bottom: clamp(5rem, 9vw, 8rem);
-  }
-
   .section-heading {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.65fr);
@@ -388,7 +392,7 @@ const gestures = [
   }
 
   .gesture-list {
-    margin-top: clamp(3.5rem, 7vw, 6rem);
+    margin-top: clamp(1.5rem, 3vw, 3rem);
     border-top: 1px solid var(--border);
   }
 

@@ -3,6 +3,7 @@ export const READER_FONTS = {
   literata: { label: 'Literata', family: '"Literae Literata", Georgia, serif' },
   lora: { label: 'Lora', family: '"Literae Lora", Georgia, serif' },
   'libre-baskerville': { label: 'Libre Baskerville', family: '"Literae Libre Baskerville", Georgia, serif' },
+  opendyslexic: { label: 'OpenDyslexic (dyslexie)', family: '"OpenDyslexic", sans-serif' },
 } as const;
 export const PALETTES = {
   paper: { bg: '#fdfcf9', fg: '#241e18', link: '#762333' },
@@ -33,7 +34,9 @@ export function readerCss(settings: ReaderSettings, dark: boolean, origin: strin
   const faces = settings.font === 'site' ? `
     @font-face { font-family: "Source Serif 4"; src: url("${origin}/fonts/source-serif-4-400-normal-latin.woff2"); font-style: normal; font-display: swap; }
     @font-face { font-family: "Source Serif 4"; src: url("${origin}/fonts/source-serif-4-400-italic-latin.woff2"); font-style: italic; font-display: swap; }
-  ` : ['normal', 'italic'].flatMap(style => ['latin', 'latin-ext'].map(subset => `
+  ` : settings.font === 'opendyslexic' ? ['normal', 'italic'].map(style => `
+    @font-face { font-family: "OpenDyslexic"; src: url("${origin}/reader-fonts/opendyslexic-400-${style}.woff2") format("woff2"); font-weight: 400; font-style: ${style}; font-display: swap; }
+  `).join('') : ['normal', 'italic'].flatMap(style => ['latin', 'latin-ext'].map(subset => `
     @font-face { font-family: ${font.family.split(',')[0]}; src: url("${origin}/reader-fonts/${settings.font}-${subset}-400-${style}.woff2") format("woff2"); font-weight: 400; font-style: ${style}; font-display: swap;
       unicode-range: ${subset === 'latin' ? 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' : 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'};
     }`)).join('');

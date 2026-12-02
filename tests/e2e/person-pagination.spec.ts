@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const PERSON = '/personalites/gustave-dore';
+const PERSON = '/personnalites/gustave-dore';
 const works = (page: import('@playwright/test').Page) => page.locator('section[aria-labelledby="created-title"]');
 async function galleryCount(page: import('@playwright/test').Page) {
   const gallery = works(page).locator('script[data-lightbox-items]');
@@ -68,7 +68,7 @@ test('dernière page et petites collections ont le bon nombre de cartes', async 
   await expect(section.locator('.artwork-card')).toHaveCount(count - (last - 1) * 20);
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  await page.goto('/personalites/paolo-veronese');
+  await page.goto('/personnalites/paolo-veronese');
   await expect(page.locator('section[aria-labelledby="created-title"] .catalog-pager')).toHaveCount(0);
   await expect(page.locator('section[aria-labelledby="created-title"] .artwork-card').first()).toBeVisible();
 });

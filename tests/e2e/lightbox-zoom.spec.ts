@@ -123,7 +123,7 @@ test('la galerie précharge l’aperçu suivant et peut changer d’œuvre', asy
 });
 
 test('le pincement tactile et Épique fonctionnent depuis la collection de Doré', async ({ page, context }) => {
-  await page.goto('/personalites/gustave-dore');
+  await page.goto('/personnalites/gustave-dore');
   const trigger = page.locator('[data-lightbox]').first();
   await trigger.click();
   await ready(page);

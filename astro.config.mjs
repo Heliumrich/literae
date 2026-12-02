@@ -24,6 +24,11 @@ export default defineConfig({
   adapter: node({ mode: "standalone" }),
   redirects: {
     "/comparateur": "/scriptorium/comparateur",
+    "/personalites": "/personnalites",
+    "/personalites/[slug]": "/personnalites/[slug]",
+    "/personalites/[slug]/page/[page]": "/personnalites/[slug]/page/[page]",
+    "/art/personalites": "/personnalites",
+    "/art/personalites/[slug]": "/personnalites/[slug]",
   },
   vite: {
     define: { __LITERAE_BIBLE_SOURCE__: JSON.stringify(bibleSource) },

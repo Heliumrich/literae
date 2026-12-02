@@ -55,7 +55,7 @@ const selection = await fetchArtSelection();
 
 <style>
   .art-preview {
-    padding: clamp(4.5rem, 8vw, 7rem) 0;
+    padding-block: var(--home-section-space, clamp(4.5rem, 8vw, 7rem));
     border-block: 1px solid var(--border);
     background: var(--card);
   }
@@ -64,7 +64,7 @@ const selection = await fetchArtSelection();
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1rem;
-    margin-top: 2.5rem;
+    margin-top: min(2.5rem, var(--home-section-space, 2.5rem));
   }
 
   .art-card {

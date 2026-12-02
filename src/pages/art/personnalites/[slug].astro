@@ -12,5 +12,5 @@ export async function getStaticPaths() {
     .map((person) => ({ params: { slug: String(person.slug) } }));
 }
 
-return Astro.redirect(`/personalites/${Astro.params.slug ?? ""}`, 301);
+return Astro.redirect(`/personnalites/${Astro.params.slug ?? ""}`, 301);
 ---

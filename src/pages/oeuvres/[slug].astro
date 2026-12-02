@@ -47,7 +47,7 @@ const original = work.title_original ? stripArtworkAttribution(work.title_origin
 const titleOriginal = original === title ? null : original;
 ---
 
-<BaseLayout gallery title={title} description={work.description?.slice?.(0, 160) || title}>
+<BaseLayout gallery title={title} description={work.description?.replace(/<[^>]*>/g, '').slice(0, 160) || title}>
   <main>
     <div class="page-wrap">
       <a href="/oeuvres" class="detail-back">← Toutes les œuvres</a>
@@ -117,7 +117,7 @@ const titleOriginal = original === title ? null : original;
                   <dt>Artiste</dt>
                   <dd>
                     {work.artist.slug ? (
-                      <a href={`/personalites/${work.artist.slug}`}>{artistName}</a>
+                      <a href={`/personnalites/${work.artist.slug}`}>{artistName}</a>
                     ) : (
                       artistName
                     )}
@@ -143,7 +143,7 @@ const titleOriginal = original === title ? null : original;
                 <ul>
                   {depicted.map((person: any) => (
                     <li>
-                      <a href={person.slug ? `/personalites/${person.slug}` : "/personalites"}>
+                      <a href={person.slug ? `/personnalites/${person.slug}` : "/personnalites"}>
                         {person.name}
                       </a>
                     </li>
