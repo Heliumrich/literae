@@ -29,6 +29,14 @@ Avec une URL directe de tuile, identifier le répertoire, le dernier niveau, les
 
 Sous PowerShell, [publish-artwork.ps1](../../../scripts/publish-artwork.ps1) demande l’UUID et l’original, et lance la même procédure avec les identifiants Ceph locaux. Pour traiter plusieurs originaux locaux, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` accepte un JSON UUID → chemin absolu. Lancer un seul lot par dossier de sortie et garder `ready.json` pour reprendre une interruption.
 
+## Recadrer une marge blanche visible
+
+Appliquer ce contrôle lorsque l’aperçu montre une marge de numérisation. Pour une grande image, repérer le cadre sur l’aperçu, puis affiner les limites dans les bandes correspondantes du PNG original.
+
+1. Depuis chaque bord, repérer les lignes ou colonnes contiguës composées d’au moins 99 % de pixels presque blancs. Un seuil de 245 sur chacun des canaux RGB est un point de départ pour tolérer les artefacts de compression. Chercher plusieurs lignes ou colonnes consécutives sous ce taux pour repérer le début de l’image.
+2. Vérifier visuellement que la zone retirée correspond à la marge, puis extraire le rectangle avec `vips extract_area`. Comparer les aperçus et vérifier que les détails de l’œuvre sont conservés.
+3. Générer toute la pyramide à partir du PNG recadré. Le DZI porte les nouvelles dimensions et libvips ajuste les tuiles de bord aux pixels restants et au recouvrement. Vérifier le DZI et une tuile du coin au dernier niveau. Pour une image déjà publiée, suivre la [procédure de remplacement](#remplacer-une-image).
+
 ## Terminer le lot
 
 1. Après chaque lot d’ajouts, générer et appliquer un nouveau plan pour que les œuvres rejoignent les tours de leurs artistes.
