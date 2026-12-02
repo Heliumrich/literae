@@ -92,7 +92,7 @@ script, ou fournir la police avec `--font`. La police sert uniquement
 
 ```bash
 python scripts/prepare-epub-frontmatter.py source.epub final.epub \
-  --book-id UUID_DU_LIVRE --kind web --report rapport.json
+  --book-id UUID_DU_LIVRE --kind web --report /chemin/local/rapport-couverture.json
 ```
 
 Utiliser `--kind download` pour la variante liseuse. Les couvertures des cartes

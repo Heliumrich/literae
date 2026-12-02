@@ -9,6 +9,10 @@ description: Créer ou compléter une fiche d’œuvre dans Directus pour Litera
 2. Renseigner les titres, la date, la technique, les dimensions, le lieu de conservation et les étiquettes. Suivre les [règles d’attribution](#attribuer-une-œuvre) pour les ateliers, les copies et les œuvres d’attribution incertaine. Relever les liens de référence dans le journal du lot.
 3. Pour la galerie, suivre la [procédure Deep Zoom](../import-gallery/SKILL.md) pour préparer l’image, vérifier la pyramide et associer sa clé à la fiche.
 
+## Accès Directus
+
+Pour publier via l’API, injecter `DIRECTUS_TOKEN` avec la lecture de `artists` et les droits de lecture et de création ou de modification nécessaires dans `artworks`. Pour publier une image sur Ceph, consulter les [accès du skill galerie](../import-gallery/SKILL.md#accès-et-secrets).
+
 ## Attribuer une œuvre
 
 S’appuyer sur la notice institutionnelle et les sources disponibles. Privilégier le rattachement à l’artiste lorsque le lien avec son atelier ou son œuvre est documenté. Les cas signalés par un astérisque gardent une brève note d’attribution dans la description.

@@ -5,6 +5,10 @@ description: Préparer, vérifier et publier dans Directus les éditions EPUB we
 
 # Préparer un EPUB pour la bibliothèque
 
+## Accès Directus
+
+La préparation locale utilise les fichiers source. Pour publier, injecter `DIRECTUS_TOKEN` avec la lecture de `artists` et `books`, l’envoi des fichiers sur `local`, la modification de leurs métadonnées et la création ou la modification de la fiche livre et de ses relations d’éditions. Si l’auteur manque, voir les [accès pour créer sa fiche](../create-artist/SKILL.md#accès-directus).
+
 ## Établir et nettoyer la source
 
 1. Identifier l’auteur, le titre, la traduction, l’édition, les droits et la source. Pour un export Wikisource, comparer la transcription et le fac-similé lorsque le texte, les appels de notes ou les limites d’un chapitre sont ambigus. Vérifier que l’ouvrage est complet et signaler dans l’avis d’édition les lacunes attestées.
@@ -15,11 +19,11 @@ Pour reconstruire un export Pandoc ou un lot de sources hétérogènes, utiliser
 
 ## Produire les deux éditions
 
-Exécuter depuis la racine du dépôt avec Python et `lxml`, sur l’original corrigé ou sur la variante liseuse.
+Exécuter depuis la racine du dépôt avec Python et `lxml`. La variable `travail` désigne le dossier hors du dépôt qui contient l’original corrigé ou la variante liseuse.
 
 ```bash
-python scripts/prepare-reader-epub.py source-corrigee.epub lecture-web.epub \
-  --download liseuse.epub --report rapport-notes.json
+python scripts/prepare-reader-epub.py "$travail/source-corrigee.epub" "$travail/lecture-web.epub" \
+  --download "$travail/liseuse.epub" --report "$travail/rapport-notes.json"
 ```
 
 - **Web**. Chaque partie déclare dans son `head` les liens `rel="literae-notes"` vers ses fichiers. Les appels `.literae-noteref`, `epub:type="noteref"` et `role="doc-noteref"` pointent vers des fragments dans `literae-notes/`. Les XHTML de notes figurent au manifeste et au spine avec `linear="no"`, hors des deux sommaires. Le lecteur précharge les notes de la partie courante et de ses voisines immédiates, puis ouvre la note au clic. [Contrat du lecteur et contrôles](../../../docs/EPUB-NOTES.md)

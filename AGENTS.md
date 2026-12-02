@@ -27,3 +27,7 @@ Consult these guides before working on related tasks:
 - [Importer dans la galerie](.agents/skills/import-gallery/SKILL.md) — préparer et publier les pyramides Ceph, remplacer une image et recalculer la sélection.
 - [Créer un artiste](.agents/skills/create-artist/SKILL.md) — renseigner la fiche, la description courte et la biographie.
 - [Créer une œuvre](.agents/skills/create-artwork/SKILL.md) — identifier l’exemplaire, établir son attribution et rédiger la notice.
+
+## Bilans de tâche
+
+Présenter les résultats, les vérifications et les points en suspens uniquement dans la conversation. Garder les journaux et rapports de travail hors du dépôt. Injecter les secrets dans la session et garder leurs valeurs hors du dépôt et de la conversation.

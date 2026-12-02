@@ -9,6 +9,10 @@ description: Créer ou compléter une fiche d’artiste dans Directus pour Liter
 2. Renseigner le nom d’usage, le slug, le type, les dates attestées, les étiquettes et le portrait selon les conventions de la collection. Pour le portrait, relever l’auteur, la provenance et les conditions de réutilisation.
 3. Écrire en français dans un registre soutenu et solennel, avec une retenue inspirée du Grand Siècle. Prendre appui sur des faits précis comme une commande, une école ou un tournant de carrière.
 
+## Accès Directus
+
+Pour publier via l’API, injecter `DIRECTUS_TOKEN` avec les droits de lecture et de création ou de modification nécessaires dans `artists`. Pour un nouveau portrait, ajouter le droit d’envoyer un fichier dans le dossier Directus prévu.
+
 ## Description courte
 
 Ouvrir sur la place de l’artiste dans son époque, ce qui distingue son œuvre ou le milieu où il travailla. Le nom et la date de naissance figurent déjà dans l’en-tête de la fiche.

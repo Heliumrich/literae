@@ -37,8 +37,8 @@ explicite. Les signets continuent à dépendre de l’UUID du fichier web.
 ## Préparation
 
 ```bash
-python scripts/prepare-reader-epub.py original.epub lecture-web.epub \
-  --download liseuse.epub --report rapport.json
+python scripts/prepare-reader-epub.py /chemin/local/original.epub /chemin/local/lecture-web.epub \
+  --download /chemin/local/liseuse.epub --report /chemin/local/rapport-notes.json
 ```
 
 L’outil requiert Python et `lxml`, travaille sur des copies et n’accède pas au CMS.
