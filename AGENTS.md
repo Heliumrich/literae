@@ -8,18 +8,22 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
-## Documentation
+## Documentation Astro Framework
 
-Full documentation: https://docs.astro.build
-
-Consult these guides before working on related tasks:
-
+Full documentation: [https://docs.astro.build](https://docs.astro.build)
 - [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
 - [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
 - [Using React, Vue, Svelte, or other framework components](https://docs.astro.build/en/guides/framework-components/)
 - [Adding or managing content](https://docs.astro.build/en/guides/content-collections/)
 - [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
 - [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
+
+## Documentations utiles au projet
+- [API Directus](https://directus.com/docs/api)
+- [API Infomaniak](https://developer.infomaniak.com/docs/api) en particulier la partie sur le Public Cloud
+- [Public Cloud Infomaniak](https://docs.infomaniak.cloud/)
+- [FAQ Infomaniak](https://www.infomaniak.com/fr/support/faq/admin2)
+- [OpenSeaDragon API](https://openseadragon.github.io/docs/)
 
 ## Skills du projet
 
