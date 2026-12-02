@@ -20,6 +20,7 @@ let preload: HTMLImageElement | undefined;
 let trigger: HTMLElement | null = null;
 let previousOverflow = '';
 let bound = false;
+const nativeScaleTolerance = 1e-8;
 
 const curve = Array.from({ length: 33 }, (_, i) => {
   const x = i / 32;
@@ -175,7 +176,7 @@ async function show() {
       keyboardNavEnabled: false,
       imageLoaderLimit: 4,
       maxImageCacheCount: 48,
-      maxZoomPixelRatio: 1,
+      maxZoomPixelRatio: 1 / OpenSeadragon.getCurrentPixelDensityRatio(),
       animationTime: .22,
       blendTime: 0,
       timeout: 15_000,
@@ -193,14 +194,33 @@ async function show() {
       finish();
       preloadNext();
     });
+    current.addHandler('tile-drawing', ({ context, tiledImage }) => {
+      const density = OpenSeadragon.pixelDensityRatio;
+      const scale = tiledImage.viewportToImageZoom(current.viewport.getZoom(true)) * density;
+      if (Math.abs(scale - 1) > nativeScaleTolerance) return;
+
+      // Shift the whole image by the same amount so adjacent tiles stay aligned.
+      const imageOrigin = tiledImage.imageToViewportCoordinates(0, 0, true);
+      const origin = current.viewport.pixelFromPoint(imageOrigin, true).times(density);
+      context.translate(Math.round(origin.x) - origin.x, Math.round(origin.y) - origin.y);
+    });
     const updateScale = () => {
       if (request !== generation || !current.world.getItemCount()) return;
-      const scale = current.viewport.viewportToImageZoom(current.viewport.getZoom());
-      output.value = `${Math.max(1, Math.round(scale * 100))} %`;
+      const scale = current.viewport.viewportToImageZoom(current.viewport.getZoom(true)) *
+        OpenSeadragon.pixelDensityRatio;
+      const rounded = Math.max(1, Math.round(scale * 100));
+      const percent = rounded === 100 && Math.abs(scale - 1) > nativeScaleTolerance
+        ? (scale < 1 ? 99 : 101)
+        : rounded;
+      output.value = `${percent} %`;
     };
     current.addHandler('open', updateScale);
     current.addHandler('animation', updateScale);
-    current.addHandler('resize', updateScale);
+    current.addHandler('animation-finish', updateScale);
+    current.addHandler('resize', () => {
+      current.viewport.setMaxZoomPixelRatio(1 / OpenSeadragon.pixelDensityRatio);
+      updateScale();
+    });
     current.open({ tileSource: item.dzi });
   } catch {
     if (request === generation) failed();

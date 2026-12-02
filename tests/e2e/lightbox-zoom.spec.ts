@@ -57,6 +57,53 @@ test('la fiche demande les niveaux de tuiles à la demande et conserve sa surfac
   await expect(page.locator('.lightbox-viewer canvas')).toHaveCount(0);
 });
 
+test.describe('écran à 125 %', () => {
+  test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.25, isMobile: false, hasTouch: false });
+
+  test('à 100 %, les tuiles se déplacent par pixels physiques', async ({ page, context, request }) => {
+    await context.route('**/*.dzi', route => route.fulfill({
+      contentType: 'application/xml', body: descriptor.replace('6144', '6145'),
+    }));
+    await page.addInitScript(() => {
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (image: CanvasImageSource, ...args: number[]) {
+        if (args.length === 8 && this.canvas.closest('.lightbox-viewer')) {
+          const [, , sourceWidth, sourceHeight, x, y, width, height] = args;
+          if (sourceWidth === 514 && sourceHeight === 514 &&
+              Math.abs(width - sourceWidth) < 1e-6 && Math.abs(height - sourceHeight) < 1e-6) {
+            const origin = this.getTransform().transformPoint(new DOMPoint(x, y));
+            this.canvas.dataset.tileOrigin = JSON.stringify([origin.x, origin.y]);
+          }
+        }
+        Reflect.apply(drawImage, this, [image, ...args]);
+      };
+    });
+    const { items }: { items: CatalogItem[] } = await (await request.get('/oeuvres.json')).json();
+    await page.goto(items[0].href);
+    await page.locator('[data-lightbox-mode="detail"]').click();
+    await ready(page);
+    await zoom(page).click({ clickCount: 15 });
+    await expect.poll(() => level(page)).toBe(100);
+    const canvas = page.locator('.lightbox-viewer canvas').first();
+    await expect(canvas).toHaveAttribute('width', '1600');
+    const origin = () => canvas.evaluate((element: HTMLCanvasElement) => {
+      const coords: number[] = JSON.parse(element.dataset.tileOrigin ?? '[]');
+      if (coords.length !== 2 || coords.some(value => Math.abs(value - Math.round(value)) > 1e-6)) return null;
+      return coords.map(Math.round);
+    });
+    await expect.poll(origin).not.toBeNull();
+    const before = await origin();
+    await page.mouse.move(640, 450);
+    await page.mouse.down();
+    await page.mouse.move(697, 493, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => {
+      const after = await origin();
+      return after !== null && JSON.stringify(after) !== JSON.stringify(before);
+    }).toBe(true);
+  });
+});
+
 test('la galerie précharge l’aperçu suivant et peut changer d’œuvre', async ({ page, request }) => {
   const { items }: { items: CatalogItem[] } = await (await request.get('/oeuvres.json')).json();
   expect(items.length).toBeGreaterThan(1);
