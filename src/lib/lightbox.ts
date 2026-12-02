@@ -19,6 +19,7 @@ let generation = 0;
 let preload: HTMLImageElement | undefined;
 let trigger: HTMLElement | null = null;
 let previousOverflow = '';
+let closing = false;
 let bound = false;
 const nativeScaleTolerance = 1e-8;
 
@@ -224,6 +225,7 @@ async function show() {
 }
 
 function openLightbox(element: HTMLElement) {
+  if (document.getElementById('lightbox')?.hidden === false) return;
   const current = fromElement(element);
   if (!current.dzi) return;
   detail = element.dataset.lightboxMode === 'detail';
@@ -238,6 +240,13 @@ function openLightbox(element: HTMLElement) {
   index = gallery.findIndex(item => item.dzi === current.dzi && item.href === current.href);
   if (index < 0) { gallery = [current]; index = 0; }
   trigger = element;
+  if (!history.state?.literaeLightbox) {
+    history.pushState({ ...history.state, literaeLightbox: true }, '');
+  }
+  revealLightbox();
+}
+
+function revealLightbox() {
   previousOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
   void show();
@@ -251,20 +260,34 @@ function step(direction: number) {
 }
 
 function closeLightbox() {
+  if (closing || document.getElementById('lightbox')?.hidden !== false) return;
+  if (history.state?.literaeLightbox) {
+    closing = true;
+    history.back();
+  } else {
+    hideLightbox();
+  }
+}
+
+function hideLightbox() {
   const root = document.getElementById('lightbox');
   if (!root || root.hidden) return;
   stopViewer();
   root.hidden = true;
   root.querySelector('.lightbox-img')?.removeAttribute('src');
-  gallery = [];
   document.body.style.overflow = previousOverflow;
-  trigger?.focus();
-  trigger = null;
+  trigger?.focus({ preventScroll: true });
 }
 
 export function initLightbox() {
   if (bound) return;
   bound = true;
+  window.addEventListener('popstate', event => {
+    closing = false;
+    if (!event.state?.literaeLightbox) hideLightbox();
+    // Forward can restore the last selected artwork in this document.
+    else if (gallery.length && document.getElementById('lightbox')?.hidden) revealLightbox();
+  });
   document.addEventListener('click', event => {
     const element = (event.target as HTMLElement).closest<HTMLElement>('[data-lightbox][data-dzi]');
     if (!element) return;

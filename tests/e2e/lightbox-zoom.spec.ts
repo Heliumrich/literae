@@ -122,6 +122,36 @@ test('la galerie précharge l’aperçu suivant et peut changer d’œuvre', asy
   await expect(page.getByRole('link', { name: 'Télécharger avec Dezoomify' })).toHaveAttribute('href', /dezoomify/);
 });
 
+test('un seul retour ferme la visionneuse après plusieurs œuvres, à URL identique', async ({ page }) => {
+  await page.goto('/art');
+  await page.goto('/oeuvres');
+  const catalogUrl = page.url();
+  const trigger = page.locator('#catalog-grid [data-lightbox]').first();
+  const dialog = page.getByRole('dialog', { name: 'Visionneuse d’art' });
+  const title = dialog.locator('.lightbox-cap-link');
+  await trigger.click();
+  const firstTitle = await title.textContent();
+  const next = dialog.getByRole('button', { name: 'Œuvre suivante' });
+  await next.click();
+  await next.click();
+  await expect(title).not.toHaveText(firstTitle!);
+  const lastTitle = await title.textContent();
+  await expect(page).toHaveURL(catalogUrl);
+
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(catalogUrl);
+  await expect(trigger).toBeFocused();
+
+  await page.goForward();
+  await expect(title).toHaveText(lastTitle!);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(catalogUrl);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/art$/);
+});
+
 test('le pincement tactile et Épique fonctionnent depuis la collection de Doré', async ({ page, context }) => {
   await page.goto('/personnalites/gustave-dore');
   const trigger = page.locator('[data-lightbox]').first();
