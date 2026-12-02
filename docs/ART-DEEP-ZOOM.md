@@ -34,6 +34,8 @@ Pour un lot, `node scripts/art-deep-zoom.mjs batch <sources.json> <sortie>` pren
 
 ## Importer depuis une URL
 
+Pour les métadonnées et la rédaction, suivre [Créer une œuvre](../.agents/skills/create-artwork/SKILL.md). Si l’artiste n’a pas encore de fiche, suivre [Créer un artiste](../.agents/skills/create-artist/SKILL.md).
+
 1. Identifier l’œuvre d’après la notice institutionnelle. Comparer le titre, le lieu de conservation et les dimensions à ceux du catalogue Directus, particulièrement quand un sujet existe en plusieurs versions. Appliquer les [règles d’attribution](#attribuer-une-œuvre) si la fiche mentionne un atelier, une copie ou une attribution incertaine.
 2. Réserver un UUID pour la fiche et utiliser `dezoomify-rs` au niveau maximal avec une sortie PNG dans un dossier de travail. Avec plusieurs images proposées, choisir l’index correspondant à la vue de l’œuvre. Vérifier les dimensions et l’intégrité du PNG avant de le tuiler. Pour les grands scans, réserver également l’espace nécessaire aux deux fichiers intermédiaires non compressés de libvips.
 
