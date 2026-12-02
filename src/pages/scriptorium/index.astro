@@ -48,7 +48,7 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
       </div>
     </section>
 
-    <section id="methode" class="page-wrap method-section" aria-labelledby="method-title">
+    <section id="methode" class="page-wrap method-section editorial-section" aria-labelledby="method-title">
       <header>
         <p class="eyebrow">Le geste de lecture</p>
         <h2 id="method-title">Comparer sans interrompre la lecture</h2>
@@ -78,7 +78,7 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
       </ol>
     </section>
 
-    <section class="edition-section" aria-labelledby="editions-title">
+    <section class="edition-section editorial-section" aria-labelledby="editions-title">
       <div class="page-wrap editions-grid">
         <header>
           <p class="eyebrow">Notices préparées</p>
@@ -105,7 +105,7 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
       </div>
     </section>
 
-    <section class="page-wrap library-callout" aria-labelledby="library-title">
+    <section class="page-wrap library-callout editorial-section" aria-labelledby="library-title">
       <div>
         <p class="eyebrow">Poursuivre la lecture · Libri</p>
         <h2 id="library-title">La bibliothèque prolonge le pupitre.</h2>
@@ -222,8 +222,6 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
     display: grid;
     grid-template-columns: minmax(16rem, 0.72fr) minmax(0, 1.28fr);
     gap: clamp(3rem, 8vw, 8rem);
-    padding-top: clamp(5rem, 9vw, 8rem);
-    padding-bottom: clamp(5rem, 9vw, 8rem);
   }
 
   .method-section header {
@@ -274,7 +272,6 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
   }
 
   .edition-section {
-    padding: clamp(5rem, 9vw, 8rem) 0;
     border-block: 1px solid var(--border);
     background: color-mix(in oklab, var(--card) 52%, var(--bg));
   }
@@ -320,8 +317,6 @@ const editions = Object.entries(TRANSLATION_EDITORIAL_META).map(([code, meta]) =
     display: grid;
     grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.1fr);
     gap: clamp(3rem, 8vw, 8rem);
-    padding-top: clamp(5rem, 9vw, 8rem);
-    padding-bottom: clamp(5rem, 9vw, 8rem);
   }
 
   .library-callout > div:last-child {

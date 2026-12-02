@@ -69,7 +69,7 @@ const heroSizes = [
 
     {
       latest.length > 0 && (
-        <section class="art-latest" aria-labelledby="latest-title">
+        <section class="art-latest editorial-section" aria-labelledby="latest-title">
           <div class="page-wrap">
             <div class="art-section-head">
               <div>
@@ -85,7 +85,7 @@ const heroSizes = [
         </section>
       )
     }
-    <section class="page-wrap art-gateways" aria-label="Explorer le cabinet">
+    <section class="page-wrap art-gateways editorial-section" aria-label="Explorer le cabinet">
       <a href="/oeuvres">
         <p class="eyebrow">La collection</p>
         <h2>Œuvres</h2>
@@ -193,8 +193,6 @@ const heroSizes = [
   .art-gateways {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: clamp(4rem, 7vw, 6rem);
-    padding-bottom: clamp(4rem, 7vw, 6rem);
   }
 
   .art-gateways > a {
@@ -239,7 +237,6 @@ const heroSizes = [
   }
 
   .art-latest {
-    padding: clamp(4rem, 8vw, 7rem) 0;
     border-top: 1px solid var(--border);
     background: color-mix(in oklab, var(--card) 50%, var(--bg));
   }

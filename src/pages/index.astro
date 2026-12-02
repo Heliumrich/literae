@@ -54,7 +54,7 @@ const gestures = [
   title="Literae"
   description="Un atelier catholique francophone pour lire la Sainte Écriture, contempler l’art chrétien et prier avec les mots de l’Église."
 >
-  <main class="home">
+  <main>
     <section class="hero">
       <div class="page-wrap hero-grid">
         <div class="hero-copy">
@@ -129,7 +129,7 @@ const gestures = [
       </div>
     </section>
 
-    <section class="page-wrap gestures" aria-labelledby="gestures-title">
+    <section class="page-wrap gestures editorial-section" aria-labelledby="gestures-title">
       <div class="section-heading">
         <div>
           <p class="eyebrow">Les trois gestes</p>
@@ -161,7 +161,7 @@ const gestures = [
     <ArtSelection />
 
     {selectedBooks.length > 0 && (
-      <section class="recent-books" aria-labelledby="recent-books-title">
+      <section class="recent-books editorial-section" aria-labelledby="recent-books-title">
         <div class="page-wrap">
           <div class="selection-heading">
             <div><p class="eyebrow">Bibliothèque</p><h2 id="recent-books-title">Sélection d’ouvrages essentiels</h2></div>
@@ -172,7 +172,7 @@ const gestures = [
       </section>
     )}
 
-    <section class="page-wrap future" aria-label="Poursuivre la découverte">
+    <section class="page-wrap future editorial-section" aria-label="Poursuivre la découverte">
       <p class="eyebrow">Au fil de Literae</p>
       <div class="future-grid">
         <div>
@@ -191,16 +191,6 @@ const gestures = [
 </BaseLayout>
 
 <style>
-  .home {
-    --home-section-space: clamp(2rem, 4.5vw, 4rem);
-  }
-
-  .recent-books,
-  .gestures,
-  .future {
-    padding-block: var(--home-section-space);
-  }
-
   .recent-books { border-block: 1px solid var(--border); }
   .hero {
     overflow: hidden;

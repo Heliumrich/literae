@@ -53,7 +53,7 @@ const gestures = [
       </div>
     </section>
 
-    <section class="gesture-section" aria-labelledby="gestures-title">
+    <section class="gesture-section editorial-section" aria-labelledby="gestures-title">
       <div class="page-wrap">
         <header class="gesture-heading">
           <p class="eyebrow">Trois gestes</p>
@@ -76,7 +76,7 @@ const gestures = [
       </div>
     </section>
 
-    <section class="page-wrap rights-section" aria-labelledby="rights-title">
+    <section class="page-wrap rights-section editorial-section" aria-labelledby="rights-title">
       <h2 id="rights-title">Droits d’auteur</h2>
       <p>
         Nous mettons tout en œuvre pour vérifier les droits de chaque image de la
@@ -156,7 +156,6 @@ const gestures = [
   }
 
   .gesture-section {
-    padding: clamp(5rem, 9vw, 8rem) 0;
     border-block: 1px solid var(--border);
     background: color-mix(in oklab, var(--card) 52%, var(--bg));
   }
@@ -209,11 +208,6 @@ const gestures = [
 
   .gesture-register .editorial-link {
     margin-top: 1rem;
-  }
-
-  .rights-section {
-    padding-top: clamp(5rem, 9vw, 8rem);
-    padding-bottom: clamp(5rem, 9vw, 8rem);
   }
 
   .rights-section p {

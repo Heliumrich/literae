@@ -25,7 +25,10 @@
   --radius-xl: 28px;
 }
 
-:root { --site-header-height: calc(4.75rem + 1px); }
+:root {
+  --site-header-height: calc(4.75rem + 1px);
+  --editorial-section-space: clamp(2rem, 4.5vw, 4rem);
+}
 
 :root,
 [data-theme="light"] {
@@ -76,6 +79,10 @@
 .page-wrap {
   width: min(100% - 2rem, 76rem);
   margin-inline: auto;
+}
+
+.editorial-section {
+  padding-block: var(--editorial-section-space);
 }
 
 @layer base {

@@ -8,7 +8,7 @@ const selection = await fetchArtSelection();
 ---
 {
   selection.length > 0 && (
-    <section class="art-preview" aria-labelledby="selection-title">
+    <section class="art-preview editorial-section" aria-labelledby="selection-title">
       <div class="page-wrap">
         <div class="selection-heading">
           <div>
@@ -55,7 +55,6 @@ const selection = await fetchArtSelection();
 
 <style>
   .art-preview {
-    padding-block: var(--home-section-space, clamp(4.5rem, 8vw, 7rem));
     border-block: 1px solid var(--border);
     background: var(--card);
   }
@@ -64,7 +63,7 @@ const selection = await fetchArtSelection();
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1rem;
-    margin-top: min(2.5rem, var(--home-section-space, 2.5rem));
+    margin-top: min(2.5rem, var(--editorial-section-space));
   }
 
   .art-card {
