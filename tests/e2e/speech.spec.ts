@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { closeOfflinePanel, openOfflinePanel } from './comparator-helpers';
+
+const comparator = '/scriptorium/comparateur';
+const fixtureDirectory = process.env.LITERAE_KITTEN_MODEL_DIR;
+
+test('les commandes audio restent discrètes et les réglages suivent le modèle', async ({ page }) => {
+  const assets: string[] = [];
+  page.on('request', request => {
+    if (/\/scriptorium\/tts\/|kitten-tts-2-/.test(request.url())) assets.push(request.url());
+  });
+  await page.goto(comparator);
+  await expect(page.locator('.verse p').first()).toContainText('Dieu');
+  await expect(page.locator('.verse-speech')).toHaveCount(0);
+  await page.locator('.speech-settings summary').click();
+  await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('mini');
+  await page.getByRole('combobox', { name: 'Format', exact: true }).selectOption('int4');
+  await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Mini · 48 Mo');
+  await page.getByRole('combobox', { name: 'Modèle', exact: true }).selectOption('nano');
+  await page.getByRole('combobox', { name: 'Voix', exact: true }).selectOption('gabriel');
+  const speed = page.getByRole('combobox', { name: 'Vitesse', exact: true });
+  await expect(speed).toHaveValue('0.8');
+  await expect(speed.getByRole('option', { name: '1,0×', exact: true })).toHaveAttribute('value', '0.8');
+  await expect(speed.getByRole('option', { name: '0,9×', exact: true })).toHaveAttribute('value', '0.7');
+  await expect(speed.getByRole('option', { name: '1,7×', exact: true })).toHaveAttribute('value', '1.5');
+  await speed.selectOption({ label: '1,4×' });
+  await page.getByRole('button', { name: 'Activer l’écoute' }).click();
+  await expect(page.locator('.verse-speech').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Écouter le passage/ }).first()).toBeVisible();
+  await expect(page.locator('.speech-settings')).not.toHaveAttribute('open');
+  await page.reload();
+  await page.locator('.speech-settings summary').click();
+  await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('nano');
+  await expect(page.getByRole('combobox', { name: 'Format', exact: true })).toHaveValue('int4');
+  await expect(page.getByRole('combobox', { name: 'Voix', exact: true })).toHaveValue('gabriel');
+  await expect(page.getByRole('combobox', { name: 'Vitesse', exact: true })).toHaveValue('1.2');
+  expect(assets).toEqual([]);
+});
+
+test('le comparateur synthétise un nouveau verset après réouverture hors ligne', async ({ page, context }) => {
+  test.skip(!fixtureDirectory, 'Fournir les poids Pico INT4, vocab.json et voices_fr.npz dans LITERAE_KITTEN_MODEL_DIR/pico.');
+  await context.route('**/*', route => route.continue()); // Disable the HTTP cache.
+  await context.route('https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/**', route => {
+    const filename = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    return route.fulfill({ path: join(fixtureDirectory!, 'pico', filename), headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.goto(comparator);
+  await openOfflinePanel(page);
+  await page.getByRole('button', { name: 'Télécharger la Bible', exact: true }).click();
+  await expect(page.locator('.offline-panel [role="status"]')).toHaveText('La Bible et le lecteur sont disponibles hors ligne sur cet appareil.', { timeout: 60000 });
+  await closeOfflinePanel(page);
+  await page.locator('.speech-settings summary').click();
+  await page.getByRole('combobox', { name: 'Modèle', exact: true }).selectOption('pico');
+  await page.getByRole('combobox', { name: 'Format', exact: true }).selectOption('int4');
+  await page.getByRole('button', { name: 'Télécharger pour le mode hors ligne' }).click();
+  await expect(page.getByRole('button', { name: 'Disponible hors ligne' })).toBeDisabled({ timeout: 60000 });
+
+  await context.unroute('https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/**');
+  await context.setOffline(true);
+  await page.close();
+
+  const offline = await context.newPage();
+  await offline.goto(comparator + '?ref=Gen%C3%A8se%201%3A1-2');
+  await offline.locator('.speech-settings summary').click();
+  await offline.getByRole('button', { name: 'Activer l’écoute' }).click();
+  await offline.getByRole('button', { name: /Écouter le passage/ }).first().click();
+  const speaking = offline.locator('.translation-page').first().locator('.verse.speaking');
+  await expect(speaking).toHaveAttribute('data-verse', '1', { timeout: 35000 });
+  await expect(speaking).toHaveAttribute('data-verse', '2', { timeout: 35000 });
+  await offline.locator('.speech-settings summary').click();
+  await offline.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(offline.getByRole('button', { name: 'Reprendre', exact: true })).toBeVisible();
+  await offline.getByRole('button', { name: 'Reprendre', exact: true }).click();
+  await offline.getByRole('button', { name: 'Arrêter', exact: true }).click();
+  await expect(speaking).toHaveCount(0);
+});

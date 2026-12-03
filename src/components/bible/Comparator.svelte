@@ -7,6 +7,10 @@
   import { readComparatorPassage, OfflineBibleRequiredError } from '../../lib/offline/passage';
   import type { OfflineBible } from '../../lib/offline/types';
   import PassagePicker from './PassagePicker.svelte';
+  import { mountSpeechControls } from '../../lib/tts/controls';
+  import { splitSpeech } from '../../lib/tts/text';
+  import type { SpeechState } from '../../lib/tts/player';
+  import '../../styles/speech.css';
 
   type Translation = BibleTranslation;
   type Verse = { verse: number; text: string };
@@ -34,6 +38,34 @@
   let ready = false;
   let highlightedVerse: number | null = null;
   let loadVersion = 0;
+  let speechRoot: HTMLDivElement;
+  let speech: ReturnType<typeof mountSpeechControls> | undefined;
+  let speechEnabled = false;
+  let speechState: SpeechState = { phase: 'idle' };
+
+  onMount(() => {
+    const controls = speech = mountSpeechControls(speechRoot, {
+      defaultModel: 'mini',
+      onEnabled: enabled => { speechEnabled = enabled; },
+      onState: state => { speechState = state; },
+    });
+    const stop = () => controls.stop();
+    window.addEventListener('pagehide', stop);
+    return () => { window.removeEventListener('pagehide', stop); controls.dispose(); };
+  });
+
+  const speaksFrench = (column: Column) => !!column.meta?.language_label.toLowerCase().startsWith('français');
+
+  function listen(column: Column, selection?: Verse) {
+    const target = selection ? column.code + ':' + selection.verse : column.code;
+    const verses = selection ? [selection] : column.verses;
+    function* chunks() {
+      for (const verse of verses) {
+        for (const text of splitSpeech(verse.text, true)) yield { text, marker: column.code + ':' + verse.verse };
+      }
+    }
+    void speech?.play(chunks(), target);
+  }
 
   // Shared grid tracks align the headers and, optionally, each verse. Include
   // missing verse numbers so that a gap in one edition cannot shift the rest.
@@ -129,6 +161,7 @@
 
   async function load() {
     if (!ready || !ref.trim() || selectedIds.length === 0) return;
+    speech?.stop();
     const version = ++loadVersion;
     // Match the API's deduplication and keep edition metadata with this response.
     const requestedIds = [...new Set(selectedIds)];
@@ -221,6 +254,7 @@
       </div>
 
       <div class="offline-control"><OfflinePanel metadata={offlineBible} onready={() => load()} /></div>
+      <div class="speech-control comparator-speech" bind:this={speechRoot} hidden></div>
 
       <fieldset class="text-size-control">
         <legend>Taille du texte</legend>
@@ -332,6 +366,11 @@
                 {/if}
               </div>
               <h3>{meta?.name_short || column.name}</h3>
+              {#if speechEnabled && speaksFrench(column) && column.verses.some(verse => verse.text)}
+                <button type="button" class="column-speech" disabled={loading} aria-label={(speechState.target === column.code ? 'Arrêter le passage' : 'Écouter le passage') + ' · ' + (meta?.name_short || column.name)} on:click={() => listen(column)}>
+                  {speechState.target === column.code ? '■ Arrêter le passage' : '▷ Écouter le passage'}
+                </button>
+              {/if}
               {#if meta && (meta.date_label || meta.authors_label || meta.source_label)}
                 <details class="edition-details" open={!compactLayout}>
                   <summary>Édition</summary>
@@ -365,13 +404,18 @@
                   class="verse"
                   class:highlight={highlightedVerse === verse.verse}
                   class:verse-missing={!verse.text}
+                  class:speaking={speechState.marker === column.code + ':' + verse.verse || speechState.target === column.code + ':' + verse.verse}
                   data-verse={verse.verse}
                   on:mouseenter={() => onHover(verse.verse, true)}
                   on:mouseleave={() => onHover(verse.verse, false)}
                   role="presentation"
                 >
                   <span class="verse-number">{verse.verse}</span>
-                  <p>{verse.text || 'Verset absent de cette édition.'}</p>
+                  {#if speechEnabled && speaksFrench(column) && verse.text}
+                    <p><button type="button" class="verse-speech" disabled={loading} title="Écouter ce verset" aria-pressed={speechState.target === column.code + ':' + verse.verse} on:click={() => listen(column, verse)}>{verse.text}</button></p>
+                  {:else}
+                    <p>{verse.text || 'Verset absent de cette édition.'}</p>
+                  {/if}
                 </div>
               {/each}
             </div>
@@ -414,6 +458,11 @@
   }
 
   .offline-control { flex: none; order: 1; }
+  .comparator-speech { --speech-control-size: var(--control-height); order: 1; }
+  .column-speech { color: var(--accent); font: .72rem var(--type-ui); min-height: 2.5rem; }
+  .verse-speech { display: block; width: 100%; text-align: inherit; font: inherit; cursor: pointer; }
+  .verse-speech:hover { text-decoration: underline; text-decoration-thickness: .06em; }
+  .verse.speaking { background: color-mix(in oklab, var(--accent) 12%, var(--card)); }
 
   .text-size-control,
   .column-count {
@@ -830,7 +879,7 @@
     }
 
     .comparator-controls {
-      position: static;
+      position: relative;
       padding: 0.8rem 0.55rem;
     }
 
@@ -905,8 +954,8 @@
       gap: 0.75rem 0.5rem;
     }
 
-    .reference-field { flex: 1 1 calc(100% - 3.25rem); min-width: 0; }
-    .offline-control { order: 0; }
+    .reference-field { flex: 1 1 calc(100% - 6.5rem); min-width: 0; }
+    .offline-control, .comparator-speech { order: 0; }
 
     .loading-mark {
       display: none;

@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 
-const compressible = new Set(['.css', '.db', '.html', '.js', '.json', '.mjs', '.svg', '.txt', '.wasm', '.webmanifest', '.xml']);
+const compressible = new Set(['.css', '.data', '.db', '.html', '.js', '.json', '.mjs', '.svg', '.txt', '.wasm', '.webmanifest', '.xml']);
 
 async function* staticFiles(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -43,7 +43,7 @@ export default function precompressStatic() {
           if (size < 256) continue;
           const ext = path.extname(file);
           // Keep rebuilds affordable on a single core even with thousands of pages.
-          const quality = ext === '.html' || ext === '.db' ? 6 : 11;
+          const quality = ext === '.html' || ext === '.db' || file.includes(`${path.sep}tts${path.sep}`) ? 6 : 11;
           const brotli = await writeVariant(file, 'br', size, createBrotliCompress({
             params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: size },
           }));

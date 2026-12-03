@@ -1,6 +1,8 @@
 /* Generated at build time. Only the comparator and its local assets are cached. */
 const CACHE = 'literae-comparator-__CACHE_VERSION__';
 const ASSETS = __PRECACHE__;
+const TTS_CACHE = __TTS_CACHE__;
+const TTS_PATH = __TTS_PATH__;
 const PAGE = '/scriptorium/comparateur';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -22,6 +24,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith(TTS_PATH)) {
+    event.respondWith(caches.open(TTS_CACHE).then(async cache => await cache.match(event.request) || fetch(event.request)));
+    return;
+  }
   const isPage = event.request.mode === 'navigate' && (url.pathname === PAGE || url.pathname === PAGE + '/');
   if (!isPage && !ASSETS.includes(url.pathname)) return;
   // Apply the same canonical path as Astro, including during offline navigation.

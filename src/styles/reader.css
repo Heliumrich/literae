@@ -1,6 +1,6 @@
 .epub-reader { --reader-bg: var(--bg); --reader-fg: var(--text); position: relative; border: 1px solid var(--border); background: var(--card); }
 /* One grid aligns the labels, selects and actions, without intrinsic select widths. */
-.reader-toolbar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto; align-items: end; gap: .65rem; padding: .75rem; border-bottom: 1px solid var(--border); font-family: var(--type-ui); font-size: .8rem; }
+.reader-toolbar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto auto auto; align-items: end; gap: .65rem; padding: .75rem; border-bottom: 1px solid var(--border); font-family: var(--type-ui); font-size: .8rem; }
 .epub-reader label { min-width: 0; color: var(--text-muted); }
 .reader-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; grid-row: 1; }
 .reader-field > span { font-size: .7rem; line-height: 1.2; }
@@ -9,7 +9,8 @@
 .reader-settings summary { box-sizing: border-box; grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: .65rem; height: 2.5rem; cursor: pointer; color: var(--text); padding: 0 .65rem; border: 1px solid var(--border); border-radius: 2px; background: var(--bg); list-style: none; }
 .reader-settings summary::-webkit-details-marker { display: none; }
 .reader-settings summary > span:last-child { font-family: Georgia, serif; color: var(--gold); white-space: nowrap; }
-.reader-toolbar > [data-reader="fullscreen"] { grid-column: 4; grid-row: 1; box-sizing: border-box; height: 2.5rem; min-width: 2.5rem; padding: 0 .5rem; font-size: 1.25rem; }
+.reader-speech { grid-column: 4; grid-row: 1; }
+.reader-toolbar > [data-reader="fullscreen"] { grid-column: 5; grid-row: 1; box-sizing: border-box; height: 2.5rem; min-width: 2.5rem; padding: 0 .5rem; font-size: 1.25rem; }
 .reader-settings-grid { position: absolute; z-index: 5; top: calc(100% - .1rem); left: .75rem; right: .75rem; max-height: min(60svh, 26rem); overflow: auto; background: var(--card); box-shadow: var(--shadow-border); }
 .reader-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.25rem; padding: 1rem; border: 1px solid var(--border); }
 .reader-settings-grid label { display: grid; gap: .3rem; }
@@ -36,11 +37,12 @@
 .epub-reader:fullscreen { display: flex; flex-direction: column; overflow: auto; background: var(--bg); }
 .epub-reader:fullscreen .reader-viewport { flex: 1; min-height: 10rem; height: auto; }
 @media (max-width: 600px) {
-  .reader-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; }
+  .reader-toolbar { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: .5rem; }
   .reader-edition { grid-column: 1 / 3; }
   .reader-toc { grid-column: 1; grid-row: 2; }
-  .reader-toolbar > [data-reader="fullscreen"] { grid-column: 3; }
-  .reader-settings { grid-column: 2 / 4; grid-row: 2; }
+  .reader-speech { grid-column: 3; }
+  .reader-toolbar > [data-reader="fullscreen"] { grid-column: 4; }
+  .reader-settings { grid-column: 2 / 5; grid-row: 2; }
   .reader-settings summary > span:first-child { display: none; }
   .reader-footer { padding-inline: .75rem; }
   .reader-settings-grid { grid-template-columns: 1fr; gap: .85rem; }

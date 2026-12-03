@@ -2,6 +2,7 @@
 import type { BookEdition } from '../../lib/books';
 import { READER_FONTS } from '../../lib/reader/preferences';
 import '../../styles/reader.css';
+import '../../styles/speech.css';
 interface Props { bookId: string; title: string; editions: BookEdition[]; }
 const { bookId, title, editions } = Astro.props;
 ---
@@ -28,6 +29,7 @@ const { bookId, title, editions } = Astro.props;
         <label class="reader-check"><input data-reader="modernize" type="checkbox" checked /> Orthographe modernisée</label>
       </div>
     </details>
+    <div class="speech-control reader-speech" data-reader="speech" hidden></div>
     <button type="button" data-reader="fullscreen" class="reader-button" aria-label="Plein écran" title="Plein écran" hidden>⛶</button>
   </div>
   <div class="reader-message" data-reader="message" role="status">Ouverture du livre…</div>

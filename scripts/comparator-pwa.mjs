@@ -2,6 +2,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { TTS_ASSET_PATH, TTS_CACHE } from '../src/lib/tts/assets.mjs';
 
 export default function comparatorPwa() {
   let client;
@@ -22,7 +23,7 @@ export default function comparatorPwa() {
         await walk('fonts');
         await walk('textures');
         for (const entry of await readdir(path.join(client, 'scriptorium'))) {
-          if (/^bible-worker-.*\.js$/.test(entry)) paths.push('scriptorium/' + entry);
+          if (/^(?:bible|speech)-worker-.*\.js$/.test(entry)) paths.push('scriptorium/' + entry);
         }
         paths.push('favicon.svg', 'scriptorium/manifest.webmanifest', 'scriptorium/icon-192.png', 'scriptorium/icon-512.png', 'scriptorium/apple-touch-icon.png');
         paths.sort();
@@ -33,7 +34,9 @@ export default function comparatorPwa() {
         const template = await readFile(new URL('../src/lib/offline/sw.js', import.meta.url), 'utf8');
         hash.update(template);
         const assets = ['/scriptorium/comparateur', ...paths.map(name => '/' + name)];
-        const worker = template.replace('__CACHE_VERSION__', hash.digest('hex').slice(0, 20)).replace('__PRECACHE__', JSON.stringify(assets));
+        hash.update(TTS_ASSET_PATH).update(TTS_CACHE);
+        const worker = template.replace('__CACHE_VERSION__', hash.digest('hex').slice(0, 20)).replace('__PRECACHE__', JSON.stringify(assets))
+          .replace('__TTS_CACHE__', JSON.stringify(TTS_CACHE)).replace('__TTS_PATH__', JSON.stringify(TTS_ASSET_PATH));
         await writeFile(path.join(client, 'scriptorium/sw.js'), worker);
         logger.info(`Comparateur hors ligne : ${assets.length} ressources (Bible téléchargée séparément).`);
       },

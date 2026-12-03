@@ -4,6 +4,9 @@ import { ReaderToc } from './toc';
 import { modernizeDocument, modernizeText } from './text';
 import type Section from 'epubjs/types/section';
 import type { BookEdition } from '../books';
+import { mountSpeechControls } from '../tts/controls';
+import type { SpeechChunk } from '../tts/player';
+import { readerSpeechText } from './speech';
 import { PALETTES, SETTINGS_KEY, parseSettings, readerCss } from './preferences';
 import { lastEditionKey, legacyProgressForFile, parseProgress, progressKey, type ReadingProgress } from './progress';
 
@@ -48,6 +51,46 @@ async function initReader(root: HTMLElement) {
   let navigationController: AbortController | undefined;
   let storageAvailable = true;
   const prefetched = new Set<number>();
+  let readingIndex = 0;
+  const speech = mountSpeechControls(el('speech'), { defaultModel: 'nano', onStart: listen });
+  window.addEventListener('pagehide', () => speech.stop());
+
+  function listen() {
+    const active = rendition;
+    const currentBook = book;
+    if (!active || !currentBook || !canSave) return;
+    const start = sections.findIndex(section => section.index === readingIndex);
+    const readingSections = sections.slice(Math.max(0, start));
+    const activeEpoch = epoch;
+    const firstView = active.manager.views.all().find(view => view.index === readingIndex && view.displayed);
+    const frame = firstView?.element.querySelector('iframe');
+    const offset = frame ? Math.max(0, viewport.getBoundingClientRect().top - frame.getBoundingClientRect().top) : undefined;
+
+    async function* chunks(active: ContinuousRendition, currentBook: Book): AsyncGenerator<SpeechChunk> {
+      for (const section of readingSections) {
+        if (activeEpoch !== epoch || rendition !== active) return;
+        if (/(?:titlepage[^/]*\.xhtml|(?:^|\/)literae-notes\/)/iu.test(section.href)) continue;
+        const isVisible = section.index === firstView?.index;
+        const contents = isVisible ? firstView?.contents?.document
+          : active.manager.views.all().find(view => view.index === section.index && view.displayed)?.contents?.document;
+        // Use the detached chapter if EPUB.js has not rendered its iframe yet.
+        const doc = contents || (await section.load(currentBook.load.bind(currentBook))).ownerDocument;
+        if (activeEpoch !== epoch) return;
+        if (!doc) continue;
+        let first = true;
+        for (const text of readerSpeechText(doc, isVisible ? offset : undefined)) {
+          const follow = first && !isVisible;
+          first = false;
+          yield { text, onStart: follow ? () => {
+            if (activeEpoch === epoch && active === rendition) {
+              void active.display(section.href).catch(error => console.error('Navigation de la lecture audio', error));
+            }
+          } : undefined };
+        }
+      }
+    }
+    void speech.play(chunks(active, currentBook), 'book');
+  }
 
   const dark = () => document.documentElement.dataset.theme === 'dark';
   function styleDocument(contents: Contents) {
@@ -119,7 +162,7 @@ async function initReader(root: HTMLElement) {
   }
   function saveLocation(location: Location) {
     if (!canSave || !location.start?.cfi || !rendition) return;
-    const index = location.start.index;
+    const index = readingIndex = location.start.index;
     const view = rendition.manager.views.all().find(view => view.index === index && view.displayed);
     const bounds = view?.element.getBoundingClientRect();
     const top = rendition.manager.container.getBoundingClientRect().top;
@@ -141,6 +184,8 @@ async function initReader(root: HTMLElement) {
   }
 
   function requestEdition(id: string) {
+    speech.stop();
+    readingIndex = 0;
     navigationController?.abort();
     const requested = editions.find(edition => edition.id === id);
     if (requested) el<HTMLAnchorElement>('download').href = requested.downloadUrl;
@@ -250,6 +295,7 @@ async function initReader(root: HTMLElement) {
 
   async function navigate(action: () => Promise<unknown>) {
     if (!rendition || !canSave) return;
+    speech.stop();
     error.hidden = true;
     message.textContent = '';
     try { await action(); } catch { fail(); }

@@ -50,16 +50,25 @@ npm start
 Le build ajoute à `dist/client` :
 
 - `/scriptorium/manifest.webmanifest`, les icônes et `/scriptorium/sw.js` ;
-- `/scriptorium/bible-worker-<hash>.js` et le moteur WASM dans `/_astro` ;
+- `/scriptorium/bible-worker-<hash>.js` et le moteur SQLite dans `/_astro` ;
+- `/scriptorium/speech-worker-<hash>.js` et le moteur de synthèse dans `/scriptorium/tts/v1/` ;
 - `/scriptorium/donnees/<sha256>.db`, copie statique de l’unique snapshot French-Bibles sélectionné au build. Le fichier historique `data/bible.db` et les replis sont supprimés. La version affichée vient du tag Git réel ; les URLs et caches utilisent le SHA-256 du fichier, sans version figée dans le code. Voir [synchronisation serveur](../data/README.md).
 
 La base source ne change pas. Son contenu devient téléchargeable publiquement pour permettre le mode hors ligne. La seule route serveur reste `/api/bible/verses` : les paramètres `pwa=latest` et `pwa=download&asset=<id>` sélectionnent le relais, isolé dans les modules PWA. Les requêtes de versets gardent leur comportement habituel. Aucun nouveau chemin n’est à ajouter au reverse proxy existant, et aucun service permanent ou appel Directus n’est ajouté.
 
 Le domaine doit être servi en HTTPS (localhost est accepté pour les tests). Le reverse proxy doit servir les fichiers statiques de `dist/client`, dont les nouveaux chemins ci-dessus, comme les ressources existantes. Ne pas appliquer de cache immuable à `sw.js`, au manifest ou à la page HTML ; les fichiers contenant leur empreinte dans le nom peuvent être mis en cache longtemps. Le worker est enregistré avec `updateViaCache: 'none'`. Servir le WASM avec `application/wasm`, le manifest avec `application/manifest+json` et le service worker comme JavaScript. Aucune configuration COOP/COEP n’est requise.
 
-Une politique CSP personnalisée doit autoriser les workers de même origine et WebAssembly (`worker-src 'self'` et `script-src 'wasm-unsafe-eval'` dans les directives existantes). Le lecteur déjà téléchargé ne dépend d’aucun domaine externe. Le navigateur utilise uniquement son propre domaine, y compris pour les mises à jour. Le processus Node du VPS doit pouvoir joindre `api.github.com`, `github.com` et les hébergements d’assets GitHub en HTTPS. Aucune autorisation de connexion vers GitHub n’est nécessaire dans la CSP du navigateur.
+Une politique CSP personnalisée doit autoriser les workers de même origine et WebAssembly (`worker-src 'self'` et `script-src 'wasm-unsafe-eval'` dans les directives existantes). La Bible téléchargée et les mises à jour du comparateur utilisent uniquement le domaine du site. Le processus Node du VPS doit pouvoir joindre `api.github.com`, `github.com` et les hébergements d’assets GitHub en HTTPS. Aucune autorisation de connexion vers GitHub n’est nécessaire dans la CSP du navigateur.
 
 Après un changement de code, le build génère un cache de ressources versionné. La nouvelle version s’installe entièrement avant de proposer **Actualiser l’application** dans le panneau **Emporter le comparateur** ; un point sur la disquette signale la mise à jour disponible. La mise à jour se fait sur action explicite pour éviter de remplacer le lecteur au milieu d’une lecture. L’actualisation recharge aussi les autres onglets ouverts du lecteur pour garder les ressources cohérentes. La copie biblique est conservée séparément des caches de l’interface. Une nouvelle release GitHub dont l’empreinte diffère de la copie locale propose **Mettre à jour la Bible**, sans imposer un nouveau téléchargement à chaque déploiement de l’interface. Les traductions sont retrouvées par leur code stable, même si les identifiants numériques d’une ancienne base diffèrent.
+
+## Lecture audio
+
+Le comparateur et la liseuse exécutent KittenTTS 2 dans un worker WebAssembly sur l’appareil. Le texte et l’audio restent dans le navigateur. Mini INT8 est le premier choix dans le comparateur et Nano INT8 dans la liseuse. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
+
+Pour utiliser le comparateur en mode avion, téléchargez la Bible puis cliquez sur **Télécharger pour le mode hors ligne** dans les réglages audio. Le cache audio contient le moteur commun et les poids du modèle au format sélectionné. Si vous changez de modèle ou de format, téléchargez ce choix avant de vous déconnecter. Les mises à jour ordinaires du comparateur préservent ce cache. Le navigateur peut libérer ce stockage selon ses règles de quota.
+
+Les poids, le vocabulaire et les voix sont téléchargés depuis des révisions KittenML fixées dans le code. Si vous ajoutez une CSP personnalisée, autorisez `huggingface.co` et les hôtes de fichiers vers lesquels il redirige dans `connect-src` lors du téléchargement. Les fichiers du moteur sont servis par Literae. [KittenTTS 2](https://github.com/KittenML/KittenTTS/blob/main/docs/kitten-tts-2-tiny.md) · [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/tree/main/js/web) · [Code et compilation d’eSpeak NG](https://github.com/echogarden-project/espeak-ng-emscripten/tree/ea36b43595facf07f1c5dc487b9f0de3340c1b5e)
 
 ## Validation
 
