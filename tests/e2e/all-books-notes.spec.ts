@@ -1,10 +1,9 @@
 import { test, expect, devices, type Page, type Frame } from '@playwright/test';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import matrix from '../fixtures/notes-catalog.json' with { type: 'json' };
-import { chooseChapterHref } from './reader-helpers';
+import { chooseChapterHref, servePreparedEpubs } from './reader-helpers';
 const MAIN = 'https://literae.ch',
   LOCAL = 'http://127.0.0.1:4322';
-const readerIds = new Set(matrix.map((book) => book.fileId));
 type Load = {
   path: string;
   source: string;
@@ -16,6 +15,7 @@ type Open = { path: string; id: string; cached: boolean; elapsedMs: number };
 
 test.use({
   baseURL: MAIN,
+  ignoreHTTPSErrors: !!process.env.HTTPS_PROXY,
   ...(process.env.HTTPS_PROXY
     ? {
         proxy: {
@@ -33,11 +33,11 @@ async function selectSection(page: Page, href: string) {
     );
   const exact = links.find((target) => target.split('#')[0] === href);
   if (exact) {
-    await chooseChapterHref(page, exact);
+    await chooseChapterHref(page, exact, { waitForPosition: false });
     return;
   }
   // Some large chapters span multiple XHTMLs but have a single TOC entry.
-  // Reach the continuation by scrolling, just as a reader would.
+  // Use the reader’s next-page shortcut to advance through the continuous text.
   const previous =
     links.filter((target) => target.split('#')[0] < href).at(-1) ||
     links.find((target) => target.split('#')[0] === 'titlepage.xhtml');
@@ -45,8 +45,8 @@ async function selectSection(page: Page, href: string) {
   await chooseChapterHref(page, previous!);
   await expect
     .poll(
-      async () =>
-        page.locator('.epub-container').evaluate((container, href) => {
+      async () => {
+        const found = await page.locator('.epub-container').evaluate((container, href) => {
           const frame = [...container.querySelectorAll('iframe')].find(
             (frame) =>
               frame.contentDocument?.documentElement?.dataset.readerSource?.endsWith(
@@ -59,10 +59,12 @@ async function selectSection(page: Page, href: string) {
               container.getBoundingClientRect().top;
             return true;
           }
-          container.scrollTop = container.scrollHeight;
           return false;
-        }, href),
-      { timeout: 15000 },
+        }, href);
+        if (!found) await page.locator('[data-reader="viewport"]').press('ArrowRight');
+        return found;
+      },
+      { timeout: 15000, intervals: [200, 500], message: `Atteindre la section ${href}` },
     )
     .toBe(true);
 }
@@ -78,7 +80,7 @@ async function frameWith(page: Page, selector: string): Promise<Frame> {
           }
         } catch {}
       return false;
-    })
+    }, { timeout: 15000, message: `Afficher ${selector} dans la liseuse` })
     .toBe(true);
   return found!;
 }
@@ -101,21 +103,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
           }),
         });
       });
-      if (process.env.LITERAE_PREPARED_EPUB_DIR)
-        await context.route(
-          'https://api.literae.ch/assets/**',
-          async (route) => {
-            const id = new URL(route.request().url()).pathname.split('/')[2];
-            if (!readerIds.has(id)) return route.continue();
-            await route.fulfill({
-              body: await readFile(
-                `${process.env.LITERAE_PREPARED_EPUB_DIR}/${id}.epub`,
-              ),
-              contentType: 'application/epub+zip',
-              headers: { 'Access-Control-Allow-Origin': MAIN },
-            });
-          },
-        );
+      await servePreparedEpubs(context, MAIN);
       await context.addInitScript(() => {
         const events = {
           loads: [] as unknown[],
@@ -157,7 +145,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
     });
     test.afterEach(async ({ page, context }, info) => {
       // Let outstanding asset routes finish before Playwright disposes fetch responses.
-      await context.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: info.status === info.expectedStatus ? 'wait' : 'ignoreErrors' });
       if (info.status === info.expectedStatus) return;
       const audit = await page
         .evaluate(() => ({
@@ -206,13 +194,16 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
           'aria-busy',
           'false',
         );
+        await expect(page.locator('[data-reader="error"]')).toBeHidden();
+        const editionId = await page.locator('[data-reader="edition"]').inputValue();
         const editions = JSON.parse(
           (await page.locator('.epub-reader').getAttribute('data-editions')) ||
             '[]',
         );
         const selected = editions.find(
-          (e: { id: string }) => e.id === book.fileId,
+          (e: { id: string }) => e.id === editionId,
         );
+        expect(selected, `Édition ouverte pour ${book.title}`).toBeDefined();
         expect(selected.downloadUrl).not.toBe(selected.url);
         await expect(page.locator('[data-reader="download"]')).toHaveAttribute(
           'href',
@@ -227,6 +218,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
               ),
             ),
         ).toBe(false);
+        const fullscreenSample = book.samples.findLast(sample => sample.reference);
         for (const sample of book.samples) {
           await selectSection(page, sample.href);
           expect(
@@ -341,34 +333,46 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                   localStorage.getItem(`literae-epub-progress-v2:${id}`) ||
                     '{}',
                 ).cfi,
-              book.fileId,
+              editionId,
             ),
           ).toBe(
             await page.evaluate(() => (window as any).__notesAudit.bookmark),
           );
-        }
-        const first = book.samples.find((sample) => sample.reference);
-        if (first?.reference) {
-          await selectSection(page, first.href);
-          const selector = `a.literae-noteref[href="${first.reference.href}"]`;
-          await frameWith(page, selector);
-          await page.locator('[data-reader="fullscreen"]').click();
-          await expect
-            .poll(async () => {
-              for (const f of page.frames().slice(1))
-                try {
-                  const link = f.locator(selector).first();
-                  if (await link.count()) {
-                    await link.click();
-                    return await page.getByRole('dialog').isVisible();
-                  }
-                } catch {}
-              return false;
-            })
-            .toBe(true);
-          await expect(page.getByRole('dialog')).toBeVisible();
-          await page.keyboard.press('Escape');
-          await expect(page.getByRole('dialog')).toBeHidden();
+          if (sample === fullscreenSample) {
+            const fullscreen = page.locator('[data-reader="fullscreen"]');
+            await fullscreen.click();
+            await expect(fullscreen).toHaveAttribute('aria-label', 'Quitter le plein écran');
+            await expect
+              .poll(async () => {
+                for (const f of page.frames().slice(1))
+                  try {
+                    const link = f.locator(selector).first();
+                    if (await link.count()) {
+                      // Scroll the outer container to the note inside its iframe after fullscreen reflow.
+                      await link.evaluate(element => {
+                        const frame = element.ownerDocument.defaultView?.frameElement;
+                        const container = frame?.closest('.epub-container');
+                        if (!frame || !container) return;
+                        const offset = frame.getBoundingClientRect().top + element.getBoundingClientRect().top
+                          - container.getBoundingClientRect().top;
+                        if (offset < 0 || offset >= container.clientHeight) {
+                          container.scrollTop += offset - container.clientHeight / 3;
+                        }
+                      }, undefined, { timeout: 1500 });
+                      await link.click({ timeout: 1500 });
+                      return await page.getByRole('dialog').isVisible();
+                    }
+                  } catch {}
+                return false;
+              }, { timeout: 15000 })
+              .toBe(true);
+            await expect(page.getByRole('dialog')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('dialog')).toBeHidden();
+            await page.evaluate(async () => {
+              if (document.fullscreenElement) await document.exitFullscreen();
+            });
+          }
         }
         const audit = await page.evaluate(() => (window as any).__notesAudit);
         for (const load of audit.loads as Load[])

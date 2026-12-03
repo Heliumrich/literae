@@ -33,6 +33,10 @@ Full documentation: [https://docs.astro.build](https://docs.astro.build)
 - [Créer une œuvre](.agents/skills/create-artwork/SKILL.md) — identifier l’exemplaire, établir son attribution et rédiger la notice.
 - [Créer un album musical](.agents/skills/create-music-album/SKILL.md) — identifier l’enregistrement, renseigner les pistes, créer les artistes principaux et lier leurs rôles.
 
+## Sources éditoriales
+
+Exclure les documents du concile Vatican II des sources utilisées pour étayer une affirmation.
+
 ## Bilans de tâche
 
 Présenter les résultats, les vérifications et les points en suspens uniquement dans la conversation. Garder les journaux et rapports de travail hors du dépôt. Injecter les secrets dans la session et garder leurs valeurs hors du dépôt et de la conversation.

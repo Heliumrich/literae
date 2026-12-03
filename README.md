@@ -119,7 +119,7 @@ Le catalogue `/scriptorium/bibliotheque` propose la recherche, les vues grille/l
 
 Les versions web sont reliées par `ebook_files` et les téléchargements pour liseuses par `ebook_download_files`, dans le même ordre. Les correspondances sont vérifiées au build pour éviter de mélanger les traductions. Les dossiers Directus `books/ebooks`, `books/dl_ebooks` et `books/images` distinguent ces fichiers.
 
-Les notices des livres non archivés sont générées au build. En l’absence de champ `slug` dans `books`, l’URL combine le titre normalisé et les huit premiers caractères de l’UUID (`confessions-a758f0c9`). Changer le titre change l’URL de la fiche, mais conserve la progression des fichiers EPUB.
+Les notices des livres non archivés sont générées au build. Leur URL utilise le champ `books.slug` dans Directus (`augustin-confessions`). Il doit être unique et peut rester identique si le titre change. La progression de lecture dépend de l’identifiant du fichier EPUB.
 
 Le navigateur charge directement l’EPUB de lecture sélectionné depuis `/assets/<UUID>` sur Directus, en accès public et sans cookie ni jeton. Aucun EPUB n’est téléchargé ou copié pendant le build. Un paramètre de révision issu des métadonnées du fichier renouvelle le cache HTTP si l’asset est modifié. Le CMS doit autoriser l’origine exacte du site dans son CORS (`https://literae.ch` en production, avec `Vary: Origin`). En développement local, autorisez aussi l’origine locale utilisée. Les libellés utilisent le contenu entre parenthèses du titre du fichier dans Directus (ou du nom de téléchargement si le titre manque). Sans parenthèses, le nom complet sans extension est affiché.
 

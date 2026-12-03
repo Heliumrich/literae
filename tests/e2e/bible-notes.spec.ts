@@ -1,8 +1,7 @@
-import { chooseChapterHref } from './reader-helpers';
+import { chooseChapterHref, servePreparedEpubs } from './reader-helpers';
 import { test, expect, devices } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
 const MAIN = 'https://literae.ch', LOCAL = 'http://127.0.0.1:4322';
-test.use({ baseURL: MAIN, ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
+test.use({ baseURL: MAIN, ignoreHTTPSErrors: !!process.env.HTTPS_PROXY, ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
 for (const device of ['Desktop Chrome', 'Pixel 7']) {
   test.describe(device, () => {
     const profile = devices[device];
@@ -12,11 +11,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
         const u = new URL(route.request().url());
         await route.fulfill({ response: await route.fetch({ url: LOCAL+u.pathname+u.search }) });
       });
-      if (process.env.LITERAE_PREPARED_EPUB_DIR) await context.route('https://api.literae.ch/assets/**', async route => {
-        const id = new URL(route.request().url()).pathname.split('/')[2];
-        if (!['bec96cc6-c2b4-4e32-9147-233726a15bad','7fa44cee-e335-48b4-be27-aabcfd0f2bd1'].includes(id)) return route.continue();
-        await route.fulfill({ body: await readFile(`${process.env.LITERAE_PREPARED_EPUB_DIR}/${id}.epub`), contentType:'application/epub+zip', headers:{'Access-Control-Allow-Origin':MAIN} });
-      });
+      await servePreparedEpubs(context, MAIN);
     });
     for (const bible of [{ name:'Crampon', chapter:'p002-000.xhtml' }, { name:'Glaire', chapter:'p009-000.xhtml' }]) {
       test(`notes ${bible.name} en surimpression sans déplacement ni changement du signet`, async ({ page, request }) => {

@@ -1,4 +1,23 @@
-import { expect, type Page, type Locator } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Locator } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+export async function servePreparedEpubs(context: BrowserContext, origin: string) {
+  const directory = process.env.LITERAE_PREPARED_EPUB_DIR;
+  if (!directory) return;
+  await context.route('https://api.literae.ch/assets/**', async route => {
+    const id = new URL(route.request().url()).pathname.split('/')[2];
+    const body = await readFile(`${directory}/${id}.epub`).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (!body) return route.continue();
+    await route.fulfill({
+      body,
+      contentType: 'application/epub+zip',
+      headers: { 'Access-Control-Allow-Origin': origin },
+    });
+  });
+}
 
 export async function openToc(page: Page) {
   const disclosure = page.locator('[data-reader="toc"]');
@@ -47,7 +66,7 @@ export async function expectCurrentChapter(page: Page, href: string) {
   );
 }
 
-export async function chooseChapterHref(page: Page, href: string) {
+export async function chooseChapterHref(page: Page, href: string, { waitForPosition = true } = {}) {
   await openToc(page);
   const chapter = page
     .locator(`[data-reader="toc-link"][data-href="${href}"]`)
@@ -67,5 +86,6 @@ export async function chooseChapterHref(page: Page, href: string) {
     await page
       .locator(`[data-reader="toc-expand"][aria-controls="${id}"]`)
       .click();
-  await clickChapter(page, chapter);
+  if (waitForPosition) await clickChapter(page, chapter);
+  else await chapter.click();
 }

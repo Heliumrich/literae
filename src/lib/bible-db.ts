@@ -25,7 +25,7 @@ export function getBibleDb() {
   const db = new Database(uri.href, { readonly: true, fileMustExist: true });
   db.pragma("query_only = ON");
   if (!sourceLogged) {
-    console.info(`[Bible] ${source.path} (mode=ro, immutable=1)`);
+    console.info(`\n[Bible] ${source.path} (mode=ro, immutable=1)`);
     sourceLogged = true;
   }
   return db;

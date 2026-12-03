@@ -2,7 +2,6 @@
   {
     "bookId": "03d15abc-45a1-45bc-a078-7a1741b7b85c",
     "title": "Commentaire sur l’épître aux Philippiens",
-    "fileId": "af466133-4235-48f4-b93c-540772db5bff",
     "notes": 7,
     "noteFiles": 7,
     "samples": [
@@ -56,7 +55,6 @@
   {
     "bookId": "42f03745-75c3-473a-bdc6-984259769488",
     "title": "Commentaire sur l’épître aux Romains",
-    "fileId": "428155e0-6dc4-4cd0-979c-32688d08211c",
     "notes": 9,
     "noteFiles": 7,
     "samples": [
@@ -107,7 +105,6 @@
   {
     "bookId": "dbcccc4b-4fb7-47f3-981e-b2cf4f6edd8a",
     "title": "Commentaire sur l’épître aux Éphésiens",
-    "fileId": "cfd3706a-185c-458f-8ddd-7aeeadb3e487",
     "notes": 16,
     "noteFiles": 9,
     "samples": [
@@ -160,7 +157,6 @@
   {
     "bookId": "70b9ede4-bffe-4558-b98d-6dff010686cc",
     "title": "Sainte Bible traduite par A. Crampon",
-    "fileId": "bec96cc6-c2b4-4e32-9147-233726a15bad",
     "notes": 8887,
     "noteFiles": 1302,
     "samples": [
@@ -295,7 +291,6 @@
   {
     "bookId": "86f0f9de-c72d-418a-97c5-df9bffc9d83f",
     "title": "Sainte Bible traduite par Lemaître Sacy",
-    "fileId": "556e449b-0b45-4866-9744-789d5bdc2a59",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -325,7 +320,6 @@
   {
     "bookId": "94e52d29-20a5-47eb-bbad-ae90633c1534",
     "title": "Sainte Bible traduite par J.-B. Glaire",
-    "fileId": "7fa44cee-e335-48b4-be27-aabcfd0f2bd1",
     "notes": 13898,
     "noteFiles": 1353,
     "samples": [
@@ -391,17 +385,19 @@
         ]
       },
       {
-        "source": "OPS/p163-000.xhtml",
-        "href": "p163-000.xhtml",
-        "group": "Annexes et documents",
+        "source": "OPS/p128-002.xhtml",
+        "href": "p128-002.xhtml",
+        "group": "Épître de saint Paul aux Colossiens",
         "reference": {
-          "href": "literae-notes/p163-000-24593247.xhtml#n-4d2f3d40ade5c58607086cfe",
-          "id": "n-4d2f3d40ade5c58607086cfe",
-          "path": "OPS/literae-notes/p163-000-24593247.xhtml",
-          "label": "[1]"
+          "href": "literae-notes/p128-002-d0f81db6.xhtml#n-916f342147384e2174f0d662",
+          "id": "n-916f342147384e2174f0d662",
+          "path": "OPS/literae-notes/p128-002-d0f81db6.xhtml",
+          "label": "[27]"
         },
         "allowedPaths": [
-          "OPS/literae-notes/p163-000-24593247.xhtml"
+          "OPS/literae-notes/p128-001-c0b2e326.xhtml",
+          "OPS/literae-notes/p128-002-d0f81db6.xhtml",
+          "OPS/literae-notes/p128-003-5ac9b10a.xhtml"
         ]
       },
       {
@@ -456,7 +452,6 @@
   {
     "bookId": "e6901882-ed6c-4357-b7a1-c4c4c13fee11",
     "title": "Contre les Juifs",
-    "fileId": "3d74f7c5-533a-4078-aec8-7c3f360224a8",
     "notes": 52,
     "noteFiles": 9,
     "samples": [
@@ -511,7 +506,6 @@
   {
     "bookId": "05991d3b-1f6c-467c-be37-6026bc3321fd",
     "title": "Explication du Sermon sur la montagne",
-    "fileId": "fcce9770-f941-4bcb-8109-68053359fa72",
     "notes": 259,
     "noteFiles": 4,
     "samples": [
@@ -566,7 +560,6 @@
   {
     "bookId": "1f282977-8501-471b-a307-1fa132c3e4db",
     "title": "La Cité de Dieu",
-    "fileId": "a77f2309-f2e4-4eb3-b6bd-58393a15f3d4",
     "notes": 2349,
     "noteFiles": 26,
     "samples": [
@@ -942,7 +935,6 @@
   {
     "bookId": "a758f0c9-c999-4d8a-ae1d-42f8a7c66c92",
     "title": "Confessions",
-    "fileId": "6ff4c85b-811f-4289-ae8f-c363c26d0022",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -972,7 +964,6 @@
   {
     "bookId": "99043f27-c17f-4a43-9386-13fb91f5a2e7",
     "title": "Apologie de la vie monastique",
-    "fileId": "8082b038-6557-44b9-9456-5c58bcd2d7d5",
     "notes": 2,
     "noteFiles": 1,
     "samples": [
@@ -1009,7 +1000,6 @@
   {
     "bookId": "23be59ae-879f-494a-90c7-a31f70878fa9",
     "title": "Commentaire sur l’Évangile selon saint Matthieu",
-    "fileId": "faef3586-1c50-4a8d-907c-d493a56af11a",
     "notes": 2,
     "noteFiles": 2,
     "samples": [
@@ -1053,7 +1043,6 @@
   {
     "bookId": "cebf7e8d-e7e6-4b7e-bcba-748f48d696c3",
     "title": "Commentaire sur l’épître aux Hébreux",
-    "fileId": "86842fe4-c383-444c-a146-ed09065c516a",
     "notes": 2,
     "noteFiles": 2,
     "samples": [
@@ -1097,7 +1086,6 @@
   {
     "bookId": "bab6ba05-2d92-4125-8446-731d038738a4",
     "title": "Commentaire sur l’épître à Philémon",
-    "fileId": "d6a8c726-e4f2-4244-9800-5acd112e1874",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1127,7 +1115,6 @@
   {
     "bookId": "3b65285f-fd12-4b36-822d-372f7cef664f",
     "title": "Commentaire sur l’épître aux Colossiens",
-    "fileId": "20b12649-7e98-42f9-b152-c69af2a4d2f5",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1157,7 +1144,6 @@
   {
     "bookId": "42e980b1-5040-41d6-84fd-23a3a66ae8f9",
     "title": "Commentaire sur l’épître aux Galates",
-    "fileId": "f277155c-6d85-4994-b600-c82638da8490",
     "notes": 6,
     "noteFiles": 3,
     "samples": [
@@ -1210,7 +1196,6 @@
   {
     "bookId": "8767f872-509d-443b-98d1-8314251d6fa0",
     "title": "Commentaire sur l’épître à Tite",
-    "fileId": "77b9d554-1292-40cf-bf27-98201bd907fe",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1240,7 +1225,6 @@
   {
     "bookId": "e04d8cb8-93e1-4b75-83d3-64764a63d3fe",
     "title": "Commentaire sur la deuxième épître aux Corinthiens",
-    "fileId": "3b590ab9-498f-4223-a7f7-fd17e37ba078",
     "notes": 2,
     "noteFiles": 2,
     "samples": [
@@ -1284,7 +1268,6 @@
   {
     "bookId": "5d6234c5-b4cf-47f9-972d-fb538db32f23",
     "title": "Commentaire sur la deuxième épître aux Thessaloniciens",
-    "fileId": "99fac3db-05da-45bc-a9a7-739a84a4d0fe",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1314,7 +1297,6 @@
   {
     "bookId": "ce13e04d-2ec7-417e-a32b-67bacf9ecb43",
     "title": "Commentaire sur la deuxième épître à Timothée",
-    "fileId": "eec8d173-ba17-4588-8ba7-496d7f17adae",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1344,7 +1326,6 @@
   {
     "bookId": "518d8bd3-0479-444c-b037-447c7d9856e6",
     "title": "Commentaire sur la première épître aux Corinthiens",
-    "fileId": "c2b5b95d-91f2-43b3-a5f1-2c249bf4b858",
     "notes": 14,
     "noteFiles": 12,
     "samples": [
@@ -1397,7 +1378,6 @@
   {
     "bookId": "999cdeb7-b075-411c-9cd4-ef63400db69d",
     "title": "Commentaire sur la première épître aux Thessaloniciens",
-    "fileId": "a3e842e0-cce5-4dd7-a497-718e0df92e92",
     "notes": 2,
     "noteFiles": 2,
     "samples": [
@@ -1448,7 +1428,6 @@
   {
     "bookId": "d4809d10-e532-48ba-8d24-418a39daff16",
     "title": "Commentaire sur la première épître à Timothée",
-    "fileId": "1d19870f-d464-449c-abb6-4e750e1435a4",
     "notes": 17,
     "noteFiles": 10,
     "samples": [
@@ -1501,7 +1480,6 @@
   {
     "bookId": "a8cd50d3-d4d6-4cba-9793-a036485d64f9",
     "title": "Discours contre les Juifs",
-    "fileId": "bcd2ce83-356c-494f-acdb-79080d09eb58",
     "notes": 3,
     "noteFiles": 3,
     "samples": [
@@ -1554,7 +1532,6 @@
   {
     "bookId": "798c7563-8f74-4708-93b9-a0a97272b94c",
     "title": "Homélies sur les Actes des Apôtres",
-    "fileId": "e1013e12-4ccc-4132-bea1-0c746f1bcb99",
     "notes": 13,
     "noteFiles": 11,
     "samples": [
@@ -1605,7 +1582,6 @@
   {
     "bookId": "17d0f5b4-f373-4ce8-ba03-9234dc1667ce",
     "title": "Traité du sacerdoce",
-    "fileId": "b767e7b1-d213-45eb-a89a-bf43e6d9af31",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -1635,7 +1611,6 @@
   {
     "bookId": "51a8874a-1030-4668-860d-3b327dee3c34",
     "title": "Somme Théologique",
-    "fileId": "073b6d87-4116-464d-a481-72e9aa09de56",
     "notes": 1618,
     "noteFiles": 24,
     "samples": [
@@ -2024,7 +1999,6 @@
   {
     "bookId": "4558f5ea-768d-4c5b-90dd-441899aabdd1",
     "title": "L’Imitation de Jésus-Christ",
-    "fileId": "4d832cd3-a6ae-4d83-aa29-4cb50b2cacff",
     "notes": 734,
     "noteFiles": 115,
     "samples": [
@@ -2139,7 +2113,6 @@
   {
     "bookId": "168709f2-594c-4c35-859e-9b5426d83838",
     "title": "Pensées",
-    "fileId": "b167783c-8791-4fbe-9820-a8b10192431d",
     "notes": 14,
     "noteFiles": 6,
     "samples": [
@@ -2232,7 +2205,6 @@
   {
     "bookId": "b2ebbe6c-75c3-42b1-a0a5-2424274cf1b9",
     "title": "Traité de la concupiscence",
-    "fileId": "00d062c9-36a5-497c-ab35-e724e76a3e4e",
     "notes": 241,
     "noteFiles": 32,
     "samples": [
@@ -2335,7 +2307,6 @@
   {
     "bookId": "9870b9a1-427f-467e-9e55-f7321bfb2b34",
     "title": "Oraisons funèbres",
-    "fileId": "0b28c8c3-7937-4f3c-afe2-309630acc018",
     "notes": 227,
     "noteFiles": 8,
     "samples": [
@@ -2466,7 +2437,6 @@
   {
     "bookId": "91d340a8-54f9-4182-b612-899030777152",
     "title": "Le Blé qui lève",
-    "fileId": "47e2d4d1-52d6-451a-9419-d574da81c5da",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -2496,7 +2466,6 @@
   {
     "bookId": "797bc337-3661-4e9a-9254-c3f02bb1d0e1",
     "title": "La Terre qui meurt",
-    "fileId": "82a540ea-5760-4907-b41b-470b43c2ba7d",
     "notes": 5,
     "noteFiles": 3,
     "samples": [
@@ -2547,7 +2516,6 @@
   {
     "bookId": "fed14f24-2bc0-4911-b889-5e63ad252ef9",
     "title": "L’Isolée",
-    "fileId": "bbe1ffb9-2a57-4d7f-806e-e3803804d234",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -2577,7 +2545,6 @@
   {
     "bookId": "5090cade-8eb5-45db-a44c-4f0576f1a25e",
     "title": "Considérations sur la France",
-    "fileId": "6c589eaa-0667-49f8-892f-e75ca2b1fa2d",
     "notes": 82,
     "noteFiles": 13,
     "samples": [
@@ -2792,7 +2759,6 @@
   {
     "bookId": "c5f2acdd-8366-43fd-a378-e3d53c793056",
     "title": "La Barrière",
-    "fileId": "c928533c-a958-45ab-bb22-713d03545a6c",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -2822,7 +2788,6 @@
   {
     "bookId": "3c1bdbba-2337-433c-b6be-5bb46b286978",
     "title": "Les Oberlé",
-    "fileId": "2b873569-9272-4f5c-b875-9d5830509370",
     "notes": 0,
     "noteFiles": 0,
     "samples": [
@@ -2852,7 +2817,6 @@
   {
     "bookId": "2edce269-88a9-485f-853a-385d692434c1",
     "title": "Le Disciple",
-    "fileId": "f8f88460-58d0-480f-9d3a-3094354e49a1",
     "notes": 4,
     "noteFiles": 1,
     "samples": [
@@ -2889,7 +2853,6 @@
   {
     "bookId": "e5467b39-2468-4f1e-b8af-322ba33689eb",
     "title": "La Femme pauvre",
-    "fileId": "76deb0a3-d2ee-4165-ad47-6022d34638a6",
     "notes": 7,
     "noteFiles": 4,
     "samples": [
@@ -2954,7 +2917,6 @@
   {
     "bookId": "3d4a99e2-555c-483d-b18f-b69e46b04e62",
     "title": "Les Dernières Colonnes de l’Église",
-    "fileId": "71e981da-9d05-4fa4-867c-dde0536b3817",
     "notes": 61,
     "noteFiles": 12,
     "samples": [
@@ -3139,7 +3101,6 @@
   {
     "bookId": "397d8032-9cf7-4ba2-86e2-ae9fde63d539",
     "title": "Belluaires et porchers",
-    "fileId": "9c6edc10-9163-4ada-9e5e-3e8fcbd6436b",
     "notes": 32,
     "noteFiles": 16,
     "samples": [
@@ -3380,7 +3341,6 @@
   {
     "bookId": "9b1e98ce-60c8-41b3-9633-c4797118ae64",
     "title": "Exégèse des Lieux Communs",
-    "fileId": "cfc03a32-f5bd-4f63-8753-a8f738ed66a2",
     "notes": 7,
     "noteFiles": 4,
     "samples": [
@@ -3445,7 +3405,6 @@
   {
     "bookId": "94bea2a9-25cb-4233-942f-8cf32b8ccc89",
     "title": "Le Salut par les Juifs",
-    "fileId": "c27a8bdb-f3b6-4b60-8bdc-c408300efc0f",
     "notes": 64,
     "noteFiles": 26,
     "samples": [
@@ -3854,7 +3813,6 @@
   {
     "bookId": "f95b60bf-b2ee-4704-a061-5a9fcf906281",
     "title": "Le Sang du pauvre",
-    "fileId": "ae775dbe-9c07-42f8-b07a-08d9aaed5561",
     "notes": 14,
     "noteFiles": 8,
     "samples": [
@@ -3983,7 +3941,6 @@
   {
     "bookId": "593fafef-2596-43c4-ae42-9acc9ecffeec",
     "title": "Le Désespéré",
-    "fileId": "890cf326-ac77-4df4-b058-e924e222992b",
     "notes": 4,
     "noteFiles": 1,
     "samples": [

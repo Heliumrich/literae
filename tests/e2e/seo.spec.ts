@@ -14,6 +14,7 @@ test('les sitemaps, les routes et les métadonnées du HTML livré concordent', 
   const shelves = [
     ['/sitemap.xml', 'https://literae.ch', [
       '/', '/scriptorium', '/scriptorium/comparateur', '/scriptorium/bibliotheque',
+      '/scriptorium/bibliotheque/chrysostome-commentaire-epitre-philippiens',
       '/scriptorium/bibliotheque/page/2', '/prieres/ave-maria', '/musique', '/a-propos',
     ]],
     ['/sitemap-art.xml', 'https://art.literae.ch', [
@@ -66,6 +67,16 @@ test('les sitemaps, les routes et les métadonnées du HTML livré concordent', 
       if (path === '/oeuvres/veronese-noces-cana') expect(meta.links).toContain('/oeuvres');
     }
   }
+});
+
+test('les livres ont des adresses distinctes sans suffixe UUID', async ({ request }) => {
+  const { items } = await (await request.get('/scriptorium/bibliotheque.json')).json();
+  const links: string[] = items.map((item: { href: string }) => item.href);
+  expect(links.length).toBeGreaterThan(1);
+  expect(new Set(links).size).toBe(links.length);
+  expect(links.every(href => !/-[\da-f]{8}$/.test(href))).toBe(true);
+  const old = await request.get('/scriptorium/bibliotheque/commentaire-sur-l-epitre-aux-philippiens-03d15abc', { maxRedirects: 0 });
+  expect(old.status()).toBe(404);
 });
 
 test('les tris et les anciennes adresses renvoient aux catalogues et fiches canoniques', async ({ page, request }) => {
