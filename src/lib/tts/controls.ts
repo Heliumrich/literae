@@ -6,10 +6,10 @@ const STORAGE_KEY = 'literae-speech-settings';
 const SPEEDS = [.7, .8, .9, 1, 1.1, 1.2, 1.3, 1.4, 1.5];
 const DEFAULT_SPEED = .8;
 
-function readSettings(defaultModel: SpeechModel): SpeechSettings {
+function readSettings(): SpeechSettings {
   let saved: Partial<SpeechSettings> | null = null;
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
-  const model = saved?.model && Object.hasOwn(SPEECH_MODELS, saved.model) ? saved.model : defaultModel;
+  const model = saved?.model && Object.hasOwn(SPEECH_MODELS, saved.model) ? saved.model : 'mini';
   const voices = SPEECH_MODELS[model].voices;
   return {
     model,
@@ -20,7 +20,6 @@ function readSettings(defaultModel: SpeechModel): SpeechSettings {
 }
 
 type Options = {
-  defaultModel: SpeechModel;
   onStart?: () => void;
   onEnabled?: (enabled: boolean) => void;
   onState?: (state: SpeechState) => void;
@@ -65,7 +64,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   const download = find<HTMLButtonElement>('download');
   const status = find<HTMLParagraphElement>('status');
 
-  let settings = readSettings(options.defaultModel);
+  let settings = readSettings();
   let enabled = false;
   let phase: SpeechState['phase'] = 'idle';
   let downloading = false;

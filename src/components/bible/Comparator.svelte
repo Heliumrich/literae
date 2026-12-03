@@ -45,7 +45,6 @@
 
   onMount(() => {
     const controls = speech = mountSpeechControls(speechRoot, {
-      defaultModel: 'mini',
       onEnabled: enabled => { speechEnabled = enabled; },
       onState: state => { speechState = state; },
     });

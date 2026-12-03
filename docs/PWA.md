@@ -64,7 +64,7 @@ Après un changement de code, le build génère un cache de ressources versionn�
 
 ## Lecture audio
 
-Le comparateur et la liseuse exécutent KittenTTS 2 dans un worker WebAssembly sur l’appareil. Le texte et l’audio restent dans le navigateur. Mini INT8 est le premier choix dans le comparateur et Nano INT8 dans la liseuse. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
+Le comparateur et la liseuse exécutent KittenTTS 2 dans un worker WebAssembly sur l’appareil. Le texte et l’audio restent dans le navigateur. Mini INT8 et la voix de Julien sont sélectionnés par défaut. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
 
 Pour utiliser le comparateur en mode avion, téléchargez la Bible puis cliquez sur **Télécharger pour le mode hors ligne** dans les réglages audio. Le cache audio contient le moteur commun et les poids du modèle au format sélectionné. Si vous changez de modèle ou de format, téléchargez ce choix avant de vous déconnecter. Les mises à jour ordinaires du comparateur préservent ce cache. Le navigateur peut libérer ce stockage selon ses règles de quota.
 

@@ -102,11 +102,11 @@ let runtime: Promise<typeof Ort> | undefined;
 let phonemizer: ReturnType<typeof loadPhonemizer> | undefined;
 
 async function loadRuntime(): Promise<typeof Ort> {
-  const url = absoluteRuntimeUrl('ort.wasm.min.mjs');
+  const url = absoluteRuntimeUrl('ort.wasm.min.js');
   const ort: typeof Ort = await import(/* @vite-ignore */ url);
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
-    mjs: absoluteRuntimeUrl('ort-wasm-simd-threaded.mjs'),
+    mjs: absoluteRuntimeUrl('ort-wasm-simd-threaded.js'),
     wasm: absoluteRuntimeUrl('ort-wasm-simd-threaded.wasm'),
   };
   return ort;

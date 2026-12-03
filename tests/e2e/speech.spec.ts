@@ -15,10 +15,18 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await expect(page.locator('.verse-speech')).toHaveCount(0);
   await page.locator('.speech-settings summary').click();
   await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('mini');
+  const voices = page.getByRole('combobox', { name: 'Voix', exact: true });
+  await expect(voices).toHaveValue('julien');
+  await expect(voices.getByRole('option')).toHaveText(['Julien', 'Louis', 'Mathis', 'Étienne', 'Antoine', 'Camille', 'Chloé', 'Manon']);
   await page.getByRole('combobox', { name: 'Format', exact: true }).selectOption('int4');
   await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Mini · 48 Mo');
+  await page.getByRole('combobox', { name: 'Modèle', exact: true }).selectOption('pico');
+  await expect(voices.getByRole('option')).toHaveText(['Théo', 'Baptiste', 'Amélie', 'Léa']);
+  await expect(voices).toHaveValue('theo');
   await page.getByRole('combobox', { name: 'Modèle', exact: true }).selectOption('nano');
-  await page.getByRole('combobox', { name: 'Voix', exact: true }).selectOption('gabriel');
+  await expect(voices.getByRole('option')).toHaveText(['Gabriel', 'Nicolas', 'Juliette']);
+  await expect(voices).toHaveValue('gabriel');
+  await voices.selectOption('nicolas');
   const speed = page.getByRole('combobox', { name: 'Vitesse', exact: true });
   await expect(speed).toHaveValue('0.8');
   await expect(speed.getByRole('option', { name: '1,0×', exact: true })).toHaveAttribute('value', '0.8');
@@ -33,7 +41,7 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await page.locator('.speech-settings summary').click();
   await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('nano');
   await expect(page.getByRole('combobox', { name: 'Format', exact: true })).toHaveValue('int4');
-  await expect(page.getByRole('combobox', { name: 'Voix', exact: true })).toHaveValue('gabriel');
+  await expect(page.getByRole('combobox', { name: 'Voix', exact: true })).toHaveValue('nicolas');
   await expect(page.getByRole('combobox', { name: 'Vitesse', exact: true })).toHaveValue('1.2');
   expect(assets).toEqual([]);
 });

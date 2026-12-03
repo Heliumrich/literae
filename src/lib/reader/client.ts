@@ -52,7 +52,7 @@ async function initReader(root: HTMLElement) {
   let storageAvailable = true;
   const prefetched = new Set<number>();
   let readingIndex = 0;
-  const speech = mountSpeechControls(el('speech'), { defaultModel: 'nano', onStart: listen });
+  const speech = mountSpeechControls(el('speech'), { onStart: listen });
   window.addEventListener('pagehide', () => speech.stop());
 
   function listen() {
