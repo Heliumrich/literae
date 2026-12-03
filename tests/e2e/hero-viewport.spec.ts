@@ -47,3 +47,46 @@ test.describe('bandeaux sur ordinateur', () => {
     });
   }
 });
+
+const imageProfiles = [
+  { name: 'Pixel 9', viewport: devices['Pixel 9'].viewport, scale: devices['Pixel 9'].deviceScaleFactor, mobile: true },
+  { name: '1080p à 100 %', viewport: { width: 1920, height: 1080 }, scale: 1 },
+  { name: '1080p à 150 %', viewport: { width: 1280, height: 720 }, scale: 1.5 },
+  { name: '2160p à 125 %', viewport: { width: 3072, height: 1728 }, scale: 1.25 },
+  { name: '2160p à 150 %', viewport: { width: 2560, height: 1440 }, scale: 1.5 },
+];
+
+for (const profile of imageProfiles) {
+  test(`les bandeaux choisissent une variante adaptée sur ${profile.name}`, async ({ browser, baseURL }, info) => {
+    const context = await browser.newContext({
+      baseURL, viewport: profile.viewport, deviceScaleFactor: profile.scale,
+      isMobile: profile.mobile, hasTouch: profile.mobile,
+    });
+    try {
+      const page = await context.newPage();
+      const images = [];
+      for (const { path, artwork } of heroes) {
+        await page.goto(path);
+        const image = await page.locator(artwork + ' img').evaluate(async (element: HTMLImageElement) => {
+          await element.decode();
+          return {
+            displayed: element.getBoundingClientRect().width,
+            selected: Number(new URL(element.currentSrc).pathname.match(/-(\d+)\.webp$/)?.[1]),
+            candidates: element.srcset.split(',').map(candidate => Number(candidate.trim().match(/ (\d+)w$/)?.[1])),
+            bytes: (performance.getEntriesByName(element.currentSrc)[0] as PerformanceResourceTiming | undefined)?.encodedBodySize,
+          };
+        });
+        const target = image.displayed * profile.scale;
+        const adequate = image.candidates.find(width => width + 2 >= target) || image.candidates.at(-1);
+        expect(image.selected, path).toBe(adequate);
+        images.push(image);
+      }
+      expect(images[0].displayed).toBeCloseTo(images[1].displayed, 0);
+      if (profile.mobile) expect(images[0].displayed).toBeCloseTo(profile.viewport.width, 0);
+      expect(images[0].selected).toBe(images[1].selected);
+      await info.attach('variantes-des-bandeaux', { body: JSON.stringify(images), contentType: 'application/json' });
+    } finally {
+      await context.close();
+    }
+  });
+}

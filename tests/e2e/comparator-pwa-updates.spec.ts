@@ -199,7 +199,7 @@ test('le mode installé est compact et ses polices fonctionnent après réouvert
   await offline.goto(PAGE);
   await expect(offline.locator('.verse p').first()).toContainText('Dieu');
   const fonts = await offline.evaluate(async () => {
-    const families = ['Source Serif 4', 'Cormorant Garamond', 'Source Sans 3', 'Cinzel'];
+    const families = ['Literae Serif', 'Cormorant Garamond', 'Source Sans 3', 'Cinzel'];
     return Promise.all(families.map(async family => {
       const faces = await document.fonts.load(`16px "${family}"`, 'Évangile');
       return {family, loaded: faces.length > 0 && faces.every(face => face.status === 'loaded')};

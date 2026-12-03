@@ -46,7 +46,7 @@
   --gold: #9a7b3d;
   --ink: #241e18;
   --type-ui: "Source Sans 3", system-ui, sans-serif;
-  --type-body: "Source Serif 4", "EB Garamond", Georgia, serif;
+  --type-body: "Literae Serif", "EB Garamond", Georgia, serif;
   --type-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
   --shadow-border: 0 12px 34px -28px rgba(45, 34, 22, 0.55);
   --hero-wash: color-mix(in oklab, var(--bg-secondary) 70%, transparent);
@@ -69,7 +69,7 @@
   --gold: #c4a66a;
   --ink: #efe8d8;
   --type-ui: "Source Sans 3", system-ui, sans-serif;
-  --type-body: "Source Serif 4", "EB Garamond", Georgia, serif;
+  --type-body: "Literae Serif", "EB Garamond", Georgia, serif;
   --type-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
   --shadow-border: 0 14px 38px -28px rgba(0, 0, 0, 0.9);
   --hero-wash: color-mix(in oklab, #000 35%, transparent);
@@ -83,6 +83,38 @@
 
 .editorial-section {
   padding-block: var(--editorial-section-space);
+}
+
+.artwork-hero-grid {
+  display: grid;
+  /* Keep the artwork and copy stable while mobile browser bars move. */
+  min-height: calc(100svh - var(--site-header-height) - 1px);
+  grid-template-columns: minmax(0, 1.02fr) minmax(20rem, 0.78fr);
+  align-items: stretch;
+}
+
+.artwork-hero-media {
+  min-height: 0;
+  margin-right: calc((100vw - min(100vw - 2rem, 76rem)) / -2);
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .artwork-hero-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(10rem, 1fr);
+  }
+
+  .page-wrap.artwork-hero-grid { width: 100%; }
+  .artwork-hero-media { margin: 0; }
+}
+
+@media (orientation: landscape) and (max-width: 700px) {
+  .artwork-hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+}
+
+@media (orientation: landscape) and (max-width: 600px) {
+  /* Match the narrower mobile .page-wrap gutter. */
+  .artwork-hero-media { margin-right: -.625rem; }
 }
 
 .hero-caption {

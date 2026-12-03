@@ -87,4 +87,6 @@ Sur Android et sur iPhone, contrôler également l’installation depuis le site
 - `src/lib/offline/bible.worker.ts` et `storage.ts` : SQLite, téléchargement vérifié et remplacement atomique dans IndexedDB.
 - `src/lib/offline/sw.js` et `scripts/comparator-pwa.mjs` : cache versionné de l’interface, des polices et des ressources locales. La base est stockée séparément et n’appartient jamais à ce cache.
 
-Les quatre familles utilisées par le comparateur (Source Serif 4, Cormorant Garamond, Source Sans 3 et Cinzel), ainsi que les variantes locales, sont précachées depuis `public/fonts`. Les tests vérifient leur présence dans CacheStorage et leur chargement après réouverture sans réseau, avec le cache HTTP désactivé.
+Les quatre familles utilisées par le comparateur (Literae Serif, Cormorant Garamond, Source Sans 3 et Cinzel), ainsi que les variantes locales, sont précachées depuis `public/fonts`. Les tests vérifient leur présence dans CacheStorage et leur chargement après réouverture sans réseau, avec le cache HTTP désactivé.
+
+Literae Serif dérive de Source Serif 4 d’Adobe. Ses variantes romaines sont limitées aux graisses 400 à 600. L’axe optique et les jeux latin et latin étendu sont conservés. [Licence SIL OFL](../public/licenses/literae-serif-ofl.txt)

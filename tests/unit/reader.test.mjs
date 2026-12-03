@@ -34,8 +34,8 @@ test('le thème automatique suit le site et les polices supplémentaires sont co
   assert.match(readerCss(auto, true, 'https://literae.ch'), /background: #171513/);
   assert.doesNotMatch(site, /reader-fonts/);
   for (const style of ['normal', 'italic']) {
-    assert.ok(site.includes(`source-serif-4-400-${style}-latin.woff2`));
-    const extended = site.split('@font-face').find(face => face.includes(`source-serif-4-400-${style}-latin-ext.woff2`));
+    assert.ok(site.includes(`literae-serif-400-${style}-latin.woff2`));
+    const extended = site.split('@font-face').find(face => face.includes(`literae-serif-400-${style}-latin-ext.woff2`));
     assert.match(extended, /unicode-range: U\+0100-02BA/);
   }
   const lora = readerCss({ ...auto, font: 'lora', palette: 'oled' }, false, 'https://literae.ch');

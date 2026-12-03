@@ -18,7 +18,7 @@ const selection = await fetchArtSelection();
           <a href={`${ART_BASE}/oeuvres/selection`} class="editorial-link">Voir notre sélection →</a>
         </div>
         <div class="art-row" data-lightbox-gallery>
-          {selection.map((work, index) => {
+          {selection.map((work) => {
             const image = work.media.thumb;
             return (
               <article class="art-card">
@@ -29,7 +29,8 @@ const selection = await fetchArtSelection();
                       alt={getArtworkTitle(work)}
                       width="540"
                       height="680"
-                      loading={index < 2 ? "eager" : "lazy"}
+                      loading="lazy"
+                      fetchpriority="low"
                     /></a>
                   ) : (
                     <Fleur class="size-16 text-gold opacity-40" />

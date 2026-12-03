@@ -4,7 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Fleur from "../components/Fleur.astro";
 import Cross from "../components/Cross.astro";
 import { getArtworkTitle } from "../lib/directus";
-import { artworkHeroImage, HOME_FEATURED_ARTWORK_SLUG } from '../lib/art-media';
+import { artworkHeroImage, HERO_IMAGE_SIZES, HOME_FEATURED_ARTWORK_SLUG } from '../lib/art-media';
 import { fetchArtworkCatalog, selectFeaturedArtwork } from '../lib/artworks-server';
 import { ART_BASE, ART_HOME } from "../lib/site-links";
 import { fetchBooks } from '../lib/books-server';
@@ -13,12 +13,6 @@ import BookCard from '../components/books/BookCard.astro';
 
 const featured = selectFeaturedArtwork(await fetchArtworkCatalog(), HOME_FEATURED_ARTWORK_SLUG);
 const featuredImage = artworkHeroImage(featured);
-const heroSizes = [
-  '(orientation: portrait) and (max-width: 900px) 100vw',
-  '(orientation: landscape) and (max-width: 700px) calc(40vw + 3px)',
-  '(min-width: 1248px) calc(50vw - 81px)',
-  'max(336px, calc(43.33vw + 2px))',
-].join(', ');
 const selectedBooks = (await fetchBooks()).slice(0, 4);
 
 const gestures = [
@@ -56,7 +50,7 @@ const gestures = [
 >
   <main>
     <section class="hero">
-      <div class="page-wrap hero-grid">
+      <div class="page-wrap artwork-hero-grid">
         <div class="hero-copy">
           <p class="eyebrow">Atelier catholique francophone</p>
           <h1>
@@ -79,14 +73,14 @@ const gestures = [
           </div>
         </div>
 
-        <div class="hero-art" class:is-placeholder={!featuredImage}>
+        <div class="hero-art artwork-hero-media" class:is-placeholder={!featuredImage}>
           {
             featuredImage && featured ? (
               <a href={`${ART_BASE}/oeuvres/${featured.slug}`} aria-label={`Voir ${getArtworkTitle(featured)}`}>
                 <img
                   src={featuredImage.src}
                   srcset={featuredImage.srcset}
-                  sizes={featuredImage.srcset ? heroSizes : undefined}
+                  sizes={featuredImage.srcset ? HERO_IMAGE_SIZES : undefined}
                   alt={getArtworkTitle(featured)}
                   width={featuredImage.width ?? 760}
                   height={featuredImage.height ?? 980}
@@ -188,14 +182,6 @@ const gestures = [
     border-bottom: 1px solid var(--border);
   }
 
-  .hero-grid {
-    display: grid;
-    /* Keep the artwork and copy stable while mobile browser bars move. */
-    min-height: calc(100svh - var(--site-header-height) - 1px);
-    grid-template-columns: minmax(0, 1.02fr) minmax(20rem, 0.78fr);
-    align-items: stretch;
-  }
-
   .hero-copy {
     position: relative;
     z-index: 1;
@@ -248,8 +234,6 @@ const gestures = [
 
   .hero-art {
     position: relative;
-    min-height: 0;
-    margin-right: calc((100vw - min(100vw - 2rem, 76rem)) / -2);
     background: var(--bg-secondary);
   }
 
@@ -406,12 +390,6 @@ const gestures = [
   }
 
   @media (max-width: 900px) and (orientation: portrait) {
-    .hero-grid {
-      width: 100%;
-      grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(10rem, 1fr);
-    }
-
     .hero-copy {
       width: min(100% - 2rem, 46rem);
       margin-inline: auto;
@@ -424,9 +402,6 @@ const gestures = [
       width: 2.75rem;
     }
 
-    .hero-art {
-      margin: 0;
-    }
   }
 
   @media (max-width: 900px) {
@@ -506,11 +481,4 @@ const gestures = [
     }
   }
 
-  @media (orientation: landscape) and (max-width: 700px) {
-    .hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
-  }
-
-  @media (orientation: landscape) and (max-width: 600px) {
-    .hero-art { margin-right: -.625rem; }
-  }
 </style>

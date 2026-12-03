@@ -1,5 +1,5 @@
 export const READER_FONTS = {
-  site: { label: 'Police du site', family: '"Source Serif 4", Georgia, serif' },
+  site: { label: 'Police du site', family: '"Literae Serif", Georgia, serif' },
   literata: { label: 'Literata', family: '"Literae Literata", Georgia, serif' },
   lora: { label: 'Lora', family: '"Literae Lora", Georgia, serif' },
   'libre-baskerville': { label: 'Libre Baskerville', family: '"Literae Libre Baskerville", Georgia, serif' },
@@ -38,7 +38,7 @@ export function readerCss(settings: ReaderSettings, dark: boolean, origin: strin
   const faces = settings.font === 'opendyslexic' ? ['normal', 'italic'].map(style => `
     @font-face { font-family: "OpenDyslexic"; src: url("${origin}/reader-fonts/opendyslexic-400-${style}.woff2") format("woff2"); font-weight: 400; font-style: ${style}; font-display: swap; }
   `).join('') : ['normal', 'italic'].flatMap(style => Object.entries(latinSubsets).map(([subset, range]) => {
-    const file = settings.font === 'site' ? `/fonts/source-serif-4-400-${style}-${subset}.woff2`
+    const file = settings.font === 'site' ? `/fonts/literae-serif-400-${style}-${subset}.woff2`
       : `/reader-fonts/${settings.font}-${subset}-400-${style}.woff2`;
     return `@font-face { font-family: ${font.family.split(',')[0]}; src: url("${origin}${file}") format("woff2");
       font-weight: 400; font-style: ${style}; font-display: swap; unicode-range: ${range}; }`;

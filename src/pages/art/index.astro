@@ -4,7 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import ArtworkCard from "../../components/ArtworkCard.astro";
 import Fleur from "../../components/Fleur.astro";
 import Cross from "../../components/Cross.astro";
-import { artworkHeroImage, GALLERY_FEATURED_ARTWORK_SLUG } from '../../lib/art-media';
+import { artworkHeroImage, GALLERY_FEATURED_ARTWORK_SLUG, HERO_IMAGE_SIZES } from '../../lib/art-media';
 import { fetchArtworkCatalog, selectFeaturedArtwork } from '../../lib/artworks-server';
 import {
   fetchArtistsList,
@@ -16,18 +16,12 @@ const artworks = await fetchArtworkCatalog();
 const featured = selectFeaturedArtwork(artworks, GALLERY_FEATURED_ARTWORK_SLUG);
 const latest = artworks.slice(0, 8);
 const featuredImage = artworkHeroImage(featured);
-const heroSizes = [
-  '(orientation: portrait) and (max-width: 800px) 100vw',
-  '(orientation: landscape) and (max-width: 700px) and (max-height: 600px) calc(40vw + 3px)',
-  '(min-width: 1248px) calc(50vw + 49px)',
-  'max(336px, calc(54vw - 1px))',
-].join(', ');
 ---
 
 <BaseLayout gallery title="Art chrétien" description="Explorez le cabinet d’art chrétien de Literae. Retrouvez les tableaux, fresques et sculptures, leurs artistes et les figures qu’ils représentent.">
   <main>
     <section class="art-hero">
-      <div class="page-wrap art-hero-grid">
+      <div class="page-wrap artwork-hero-grid">
         <div class="art-hero-copy">
           <p class="eyebrow art-eyebrow"><Cross kind="malte" /> Contempler · Le cabinet d’images</p>
           <h1>Le beau comme seuil du mystère.</h1>
@@ -38,14 +32,14 @@ const heroSizes = [
           <a href="/oeuvres" class="editorial-button">Parcourir les œuvres <span aria-hidden="true">→</span></a>
         </div>
 
-        <div class="art-hero-image">
+        <div class="art-hero-image artwork-hero-media">
           {
             featuredImage && featured ? (
               <a href={`/oeuvres/${featured.slug}`} aria-label={`Voir ${getArtworkTitle(featured)}`}>
                 <img
                   src={featuredImage.src}
                   srcset={featuredImage.srcset}
-                  sizes={featuredImage.srcset ? heroSizes : undefined}
+                  sizes={featuredImage.srcset ? HERO_IMAGE_SIZES : undefined}
                   alt={getArtworkTitle(featured)}
                   width={featuredImage.width ?? 800}
                   height={featuredImage.height ?? 980}
@@ -76,7 +70,7 @@ const heroSizes = [
               <a href="/oeuvres/nouveautes" class="editorial-link">Voir les derniers ajouts →</a>
             </div>
             <div class="catalog-grid">
-              {latest.map((work, index) => <ArtworkCard work={work} index={index} />)}
+              {latest.map((work) => <ArtworkCard work={work} />)}
             </div>
           </div>
         </section>
@@ -103,14 +97,6 @@ const heroSizes = [
 <style>
   .art-hero {
     border-bottom: 1px solid var(--border);
-  }
-
-  .art-hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 0.92fr) minmax(20rem, 1.08fr);
-    align-items: stretch;
-    /* Keep the artwork and copy stable while mobile browser bars move. */
-    min-height: calc(100svh - var(--site-header-height) - 1px);
   }
 
   .art-hero-copy {
@@ -146,8 +132,6 @@ const heroSizes = [
   .art-hero-image {
     position: relative;
     display: grid;
-    min-height: 0;
-    margin-right: calc((100vw - min(100vw - 2rem, 76rem)) / -2);
     place-items: center;
     overflow: hidden;
     background: var(--bg-secondary);
@@ -237,13 +221,7 @@ const heroSizes = [
     line-height: 0.95;
   }
 
-  @media (max-width: 800px) and (orientation: portrait) {
-    .art-hero-grid {
-      width: 100%;
-      grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(10rem, 1fr);
-    }
-
+  @media (max-width: 900px) and (orientation: portrait) {
     .art-hero-copy {
       width: min(100% - 2rem, 46rem);
       margin-inline: auto;
@@ -253,10 +231,6 @@ const heroSizes = [
     .art-hero h1 { font-size: clamp(2.4rem, 11vw, 3.2rem); }
     .art-hero-copy > p:not(.eyebrow) { font-size: 1rem; }
 
-    .art-hero-image {
-      min-height: 10rem;
-      margin: 0;
-    }
   }
 
   @media (max-width: 600px) {
@@ -291,15 +265,10 @@ const heroSizes = [
   }
 
   @media (orientation: landscape) and (max-width: 700px) and (max-height: 600px) {
-    .art-hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
     .art-hero-copy { padding: .25rem 1rem .25rem 0; }
     .art-hero h1 { font-size: clamp(1.5rem, 8svh, 2rem); }
     .art-hero-copy > p:not(.eyebrow) { margin-top: .5rem; font-size: .85rem; line-height: 1.4; }
     .art-hero-copy .editorial-button { margin-top: .5rem; }
   }
 
-  @media (orientation: landscape) and (max-width: 600px) {
-    /* Match the narrower mobile .page-wrap gutter. */
-    .art-hero-image { margin-right: -.625rem; }
-  }
 </style>
