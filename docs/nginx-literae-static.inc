@@ -1,5 +1,5 @@
 # Use the absolute dist/client path of the deployed Astro build.
-root /srv/literae/dist/client;
+root /var/www/scriptorium/dist/client;
 
 brotli off;
 brotli_static on;
