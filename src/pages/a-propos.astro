@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Fleur from "../components/Fleur.astro";
-import { ART_BASE } from "../lib/site-links";
+import { ART_HOME } from "../lib/site-links";
 
 export const prerender = true;
 
@@ -16,7 +16,7 @@ const gestures = [
     number: "II",
     title: "Contempler",
     text: "Présenter l’art chrétien comme une exposition reliée aux artistes, aux figures et à leur histoire.",
-    href: `${ART_BASE}/`,
+    href: ART_HOME,
   },
   {
     number: "III",

@@ -1,6 +1,6 @@
 ---
 import Fleur from "./Fleur.astro";
-import { ART_BASE, MAIN_BASE } from "../lib/site-links";
+import { ART_HOME, MAIN_BASE } from "../lib/site-links";
 
 const pathname = Astro.url.pathname;
 const isArtHost =
@@ -11,7 +11,7 @@ const NAV = [
     href: `${MAIN_BASE}/scriptorium/comparateur`,
     label: "Lire",
     eyebrow: "Les Écritures",
-    match: (p: string) => p === '/scriptorium' || p.startsWith("/scriptorium/comparateur") || p.startsWith("/comparateur"),
+    match: (p: string) => p === '/scriptorium' || p.startsWith("/scriptorium/comparateur"),
   },
   {
     href: `${MAIN_BASE}/scriptorium/bibliotheque`,
@@ -20,13 +20,12 @@ const NAV = [
     match: (p: string) => p.startsWith('/scriptorium/bibliotheque'),
   },
   {
-    href: `${ART_BASE}/`,
+    href: ART_HOME,
     label: "Contempler",
     eyebrow: "L’art chrétien",
     match: (p: string) =>
       isArtHost ||
       p === "/art" ||
-      p.startsWith("/art/") ||
       p.startsWith("/oeuvres") ||
       p.startsWith("/personnalites"),
   },

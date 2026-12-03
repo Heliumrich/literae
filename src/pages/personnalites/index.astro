@@ -6,7 +6,7 @@ import PersonCard from "../../components/PersonCard.astro";
 import { fetchArtistsList } from "../../lib/directus";
 import { PAGE_SIZE, parseTags } from "../../lib/catalog";
 import { PERSON_TYPES } from "../../lib/people";
-import { ART_BASE } from "../../lib/site-links";
+import { ART_HOME } from "../../lib/site-links";
 
 export const prerender = true;
 
@@ -26,7 +26,7 @@ const firstPage = people.slice(0, PAGE_SIZE);
         lead="Artistes, saints, souverains et écrivains : les vies qui éclairent les œuvres et la tradition rassemblées par Literae."
         count={people.length}
         countLabel={people.length > 1 ? "notices" : "notice"}
-        backHref={`${ART_BASE}/`}
+        backHref={ART_HOME}
         backLabel="Contempler"
       />
     </div>

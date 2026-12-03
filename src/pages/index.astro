@@ -6,7 +6,7 @@ import Cross from "../components/Cross.astro";
 import { getArtworkTitle } from "../lib/directus";
 import { artworkHeroImage, HOME_FEATURED_ARTWORK_SLUG } from '../lib/art-media';
 import { fetchArtworkCatalog, selectFeaturedArtwork } from '../lib/artworks-server';
-import { ART_BASE } from "../lib/site-links";
+import { ART_BASE, ART_HOME } from "../lib/site-links";
 import { fetchBooks } from '../lib/books-server';
 import { bookPagePath } from '../lib/books';
 import BookCard from '../components/books/BookCard.astro';
@@ -35,7 +35,7 @@ const gestures = [
     label: "Contempler",
     title: "Un cabinet d’art chrétien",
     body: "Parcourir les œuvres, leurs auteurs et les figures qu’elles représentent dans une galerie pensée comme une exposition.",
-    href: `${ART_BASE}/`,
+    href: ART_HOME,
     cta: "Entrer dans la galerie",
   },
   {
@@ -73,7 +73,7 @@ const gestures = [
               Comparer un passage
               <span aria-hidden="true">→</span>
             </a>
-            <a href={`${ART_BASE}/`} class="editorial-button-secondary">
+            <a href={ART_HOME} class="editorial-button-secondary">
               Contempler le Beau
             </a>
           </div>

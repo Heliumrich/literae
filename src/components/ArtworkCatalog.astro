@@ -5,7 +5,7 @@ import CatalogToolbar from "./CatalogToolbar.astro";
 import CollectionHeader from "./CollectionHeader.astro";
 import { fetchArtworkCatalog } from "../lib/artworks-server";
 import { PAGE_SIZE, parseTags } from "../lib/catalog";
-import { ART_BASE } from "../lib/site-links";
+import { ART_HOME } from "../lib/site-links";
 import { orderArtworks, type ArtworkOrder } from "../lib/artworks";
 interface Props { order?: ArtworkOrder }
 
@@ -35,7 +35,7 @@ const description = latest
         lead="Tableaux, fresques et sculptures forment ici une exposition en mouvement, reliée aux artistes et aux figures qu’elle représente."
         count={artworks.length}
         countLabel={artworks.length > 1 ? "œuvres" : "œuvre"}
-        backHref={`${ART_BASE}/`}
+        backHref={ART_HOME}
         backLabel="Contempler"
       />
     </div>

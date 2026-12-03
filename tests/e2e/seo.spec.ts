@@ -79,14 +79,13 @@ test('les livres ont des adresses distinctes sans suffixe UUID', async ({ reques
   expect(old.status()).toBe(404);
 });
 
-test('les tris et les anciennes adresses renvoient aux catalogues et fiches canoniques', async ({ page, request }) => {
+test('les tris gardent leurs canoniques et les anciens chemins répondent 404', async ({ page, request }) => {
   await page.goto('/oeuvres/nouveautes');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://art.literae.ch/oeuvres');
   await page.goto('/scriptorium/bibliotheque/nouveautes/page/2');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://literae.ch/scriptorium/bibliotheque/page/2');
-  for (const [oldPath, target] of [['/comparateur', '/scriptorium/comparateur'], ['/personalites/raphael', '/personnalites/raphael']]) {
+  for (const oldPath of ['/comparateur', '/personalites/raphael', '/art/artists/raphael', '/art/oeuvres']) {
     const response = await request.get(oldPath, { maxRedirects: 0 });
-    expect(response.status()).toBe(301);
-    expect(response.headers().location).toBe(target);
+    expect(response.status(), oldPath).toBe(404);
   }
 });

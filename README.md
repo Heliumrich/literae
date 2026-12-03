@@ -191,7 +191,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 | `/a-propos` | Présentation et colophon |
 | `/api/bible/verses` | Seule route exécutée côté serveur |
 
-Les anciennes adresses `/personalites` et `/art/personalites` redirigent vers `/personnalites`, comme les anciennes fiches et leurs pages de collection. Les adresses historiques `/art/personnalites`, `/art/oeuvres`, `/art/artworks` et `/art/artists` redirigent aussi vers les catalogues correspondants.
+Les anciennes adresses de la galerie et du comparateur renvoient `404`. Les pages et les liens internes utilisent les chemins publics des catalogues et du comparateur.
 
 ## Déploiement
 
@@ -200,7 +200,7 @@ Chaque build génère aussi `sitemap.xml` pour `literae.ch`, `sitemap-art.xml` p
 Les pages utilisent des URL sans slash final, sauf les racines des domaines (`/`). `trailingSlash: 'never'` dans Astro aligne le serveur sur les liens internes, les URL canoniques et les sitemaps. Le serveur Node redirige les pages terminées par `/` vers la version sans slash avec un statut 301, en conservant les paramètres. Le service worker applique la même règle au comparateur hors ligne.
 Le build vérifie que chaque URL des sitemaps correspond à une page générée qui se déclare elle-même canonique et respecte la politique `trailingSlash`. Le fichier robots.txt exclut les descripteurs Deep Zoom `.dzi` sous `/art-media/`.
 
-Le [vhost Nginx de la galerie](docs/nginx-scriptorium.conf) sert la page Astro `/art` à la racine publique `https://art.literae.ch/` et redirige le chemin public `/art` vers cette racine.
+Le [modèle Nginx](docs/nginx-scriptorium.conf) sert la page Astro `/art` à la racine publique `https://art.literae.ch/`. Le chemin interne `/art` répond `404` sur les deux domaines publics. L’hôte `www.literae.ch` redirige vers `literae.ch` en conservant le chemin et la requête.
 
 Le build produit :
 
