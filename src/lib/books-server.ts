@@ -44,7 +44,7 @@ export async function fetchBooks(order: BookOrder = 'selection'): Promise<Librar
     slug: bookSlug(row, used),
     title: row.title, description: row.short_description || '',
     cover: row.cover_image
-      ? `${getAssetURL(row.cover_image.id, 'medium')}&v=${assetRevision(row.cover_image)}` : null,
+      ? `${getAssetURL(row.cover_image.id, 'thumbnail')}&v=${assetRevision(row.cover_image)}` : null,
     author: row.author?.status === 'published' && row.author.slug
       ? { id: String(row.author.id), name: row.author.name, slug: row.author.slug } : null,
     tags: [...new Set(parseTags(row.tags))], created: row.date_created || '',
