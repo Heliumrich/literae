@@ -29,9 +29,15 @@ test('l’ancien signet est récupéré uniquement pour son EPUB d’origine', (
 });
 test('le thème automatique suit le site et les polices supplémentaires sont conditionnelles', () => {
   const auto = parseSettings(null);
-  assert.match(readerCss(auto, false, 'https://literae.ch'), /background: #f1eadc/);
+  const site = readerCss(auto, false, 'https://literae.ch');
+  assert.match(site, /background: #f1eadc/);
   assert.match(readerCss(auto, true, 'https://literae.ch'), /background: #171513/);
-  assert.doesNotMatch(readerCss(auto, false, 'https://literae.ch'), /reader-fonts/);
+  assert.doesNotMatch(site, /reader-fonts/);
+  for (const style of ['normal', 'italic']) {
+    assert.ok(site.includes(`source-serif-4-400-${style}-latin.woff2`));
+    const extended = site.split('@font-face').find(face => face.includes(`source-serif-4-400-${style}-latin-ext.woff2`));
+    assert.match(extended, /unicode-range: U\+0100-02BA/);
+  }
   const lora = readerCss({ ...auto, font: 'lora', palette: 'oled' }, false, 'https://literae.ch');
   assert.match(lora, /reader-fonts\/lora-latin-400-normal.woff2/);
   assert.doesNotMatch(lora, /reader-fonts\/(literata|libre-baskerville)/);
