@@ -1,5 +1,5 @@
 import { PAGE_SIZE } from './catalog';
-import { bookPagePath, bookCardHtml, type BookItem, type BookOrder } from './books';
+import { bookCatalogSeo, bookPagePath, bookCardHtml, type BookItem, type BookOrder } from './books';
 import { bindCatalogChrome, filterCatalog, markActiveButtons, readFilterParams, renderPager, selectedTags,
   uncheckTags, updateFilterStatus, writeFilterParams, type CatalogView, type FilterMode } from './catalog-ui';
 
@@ -43,6 +43,14 @@ export function initBookCatalog() {
     if (canonical) {
       canonical.href = new URL(bookPagePath(page), canonical.href).href;
       document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute('content', canonical.href);
+    }
+    const metadata = bookCatalogSeo(page, order);
+    document.title = `${metadata.title} – Literae`;
+    for (const meta of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]')) {
+      meta.setAttribute('content', document.title);
+    }
+    for (const meta of document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]')) {
+      meta.setAttribute('content', metadata.description);
     }
     renderPager(pager, pages, page, next => `${bookPagePath(next, order)}${location.search}`);
     document.querySelectorAll<HTMLAnchorElement>('[data-book-order]').forEach(link => {

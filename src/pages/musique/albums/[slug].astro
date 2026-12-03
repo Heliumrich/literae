@@ -1,11 +1,12 @@
 ---
+import { seoDescription } from '../../../lib/seo';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import MusicNav from '../../../components/music/MusicNav.astro';
 import MusicTags from '../../../components/music/MusicTags.astro';
 import MusicDescription from '../../../components/music/MusicDescription.astro';
 import Fleur from '../../../components/Fleur.astro';
 import { fetchMusicCatalog } from '../../../lib/music-server';
-import { musicExcerpt, musicTypeLabels, type MusicAlbum } from '../../../lib/music';
+import { musicTypeLabels, type MusicAlbum } from '../../../lib/music';
 import '../../../styles/music.css';
 export const prerender = true;
 export async function getStaticPaths() {
@@ -15,7 +16,7 @@ export async function getStaticPaths() {
 interface Props { album: MusicAlbum; }
 const { album } = Astro.props;
 ---
-<BaseLayout title={album.title} description={musicExcerpt(album.description) || `Découvrir ${album.title}, un album de la collection musicale de Literae.`}>
+<BaseLayout title={album.title} description={seoDescription(album.description, `Découvrir ${album.title}, un album de la collection musicale de Literae.`)}>
   <main class="music-detail">
     <div class="page-wrap">
       <MusicNav active="albums" />

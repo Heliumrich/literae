@@ -1,5 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { canonicalPersonLinks } from "../../lib/site-links";
+import { seoDescription } from "../../lib/seo";
 import Fleur from "../../components/Fleur.astro";
 import { isDoreArtwork } from "../../lib/artworks";
 import { DEZOOMIFY_URL } from '../../lib/art-media';
@@ -45,9 +47,14 @@ const tags = Array.isArray(work.tags)
     : [];
 const original = work.title_original ? stripArtworkAttribution(work.title_original) : null;
 const titleOriginal = original === title ? null : original;
+const notice = seoDescription(work.description || "");
+const credit = [work.artist?.name, work.year, work.technique, locationLines[0]].filter(Boolean).join(" · ");
+const fallback = `${title}${credit ? ` — ${credit}` : ""}. Notice et image à explorer en détail dans la galerie Literae.`;
+const description = notice.length >= 65 && !/\bWIP\b/i.test(work.description) ? notice : fallback;
+
 ---
 
-<BaseLayout gallery title={title} description={work.description?.replace(/<[^>]*>/g, '').slice(0, 160) || title}>
+<BaseLayout gallery title={title} description={description}>
   <main>
     <div class="page-wrap">
       <a href="/oeuvres" class="detail-back">← Toutes les œuvres</a>
@@ -102,7 +109,7 @@ const titleOriginal = original === title ? null : original;
               <section class="detail-notice" aria-labelledby="notice-title">
                 <p class="eyebrow" id="notice-title">Notice</p>
                 {looksLikeHtml(work.description) ? (
-                  <div class="rich-text" set:html={work.description} />
+                  <div class="rich-text" set:html={canonicalPersonLinks(work.description)} />
                 ) : (
                   <p class="rich-text whitespace-pre-line">{work.description}</p>
                 )}

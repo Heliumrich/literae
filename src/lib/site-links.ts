@@ -7,3 +7,9 @@ export const ART_BASE = import.meta.env.DEV ? "/art" : productionArt;
 
 export const MAIN_ORIGIN = productionMain;
 export const ART_ORIGIN = productionArt;
+
+/** Respecter l’adresse canonique des liens vers les anciennes fiches du CMS. */
+export function canonicalPersonLinks(html: string) {
+  return html.replace(/(\bhref=)(["'])(?:(?:https?:)?\/\/(?:art\.)?literae\.ch)?\/personalites(?=[/?"'#])/gi,
+    (_, attribute, quote) => `${attribute}${quote}${ART_BASE}/personnalites`);
+}

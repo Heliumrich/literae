@@ -7,6 +7,6 @@ import '../../../styles/music.css';
 export const prerender = true;
 const { artists } = await fetchMusicCatalog();
 ---
-<BaseLayout title="Artistes musicaux" description="Les compositeurs, orchestres, chœurs et interprètes de la collection musicale de Literae.">
+<BaseLayout title="Artistes musicaux" description="Découvrez les compositeurs, chefs, chœurs et orchestres de la collection musicale de Literae, ainsi que leurs contributions aux albums.">
   <main><MusicCatalog kind="artist" items={artists.map(artistMusicItem)} /></main>
 </BaseLayout>

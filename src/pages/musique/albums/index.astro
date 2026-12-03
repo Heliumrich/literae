@@ -7,6 +7,6 @@ import '../../../styles/music.css';
 export const prerender = true;
 const { albums, artists } = await fetchMusicCatalog();
 ---
-<BaseLayout title="Albums" description="Chant grégorien, musique sacrée, classique et orchestrale : les albums choisis par Literae.">
+<BaseLayout title="Albums" description="Parcourez les albums de chant grégorien, de musique sacrée et de répertoire classique. Retrouvez les interprètes, les morceaux et les liens d’écoute.">
   <main><MusicCatalog kind="album" items={albums.map(album => albumMusicItem(album))} artists={artists} /></main>
 </BaseLayout>

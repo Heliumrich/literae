@@ -2,6 +2,7 @@
 import AuthorDogmas from '../../../components/AuthorDogmas.astro';
 import { fetchAuthorDogmas } from '../../../lib/dogmas-server';
 import type { Dogma } from '../../../lib/dogmas';
+import { seoDescription } from '../../../lib/seo';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import EpubReader from '../../../components/books/EpubReader.astro';
 import { fetchBooks } from '../../../lib/books-server';
@@ -15,8 +16,11 @@ export async function getStaticPaths() {
 }
 interface Props { book: LibraryBook; dogmas: Dogma[]; }
 const { book, dogmas } = Astro.props;
+const bookCredit = book.author ? `${book.title}, de ${book.author.name}` : book.title;
+const description = seoDescription(book.description,
+  `${bookCredit}. ${book.editions.length ? "Lisez l’ouvrage en ligne dans la bibliothèque de Literae." : "Découvrez la fiche de l’ouvrage dans la bibliothèque de Literae."}`);
 ---
-<BaseLayout title={book.title} description={book.description || `${book.title}, à lire dans la bibliothèque de Literae.`}>
+<BaseLayout title={book.title} description={description}>
   <main class="book-detail page-wrap">
     <a href="/scriptorium/bibliotheque" class="book-back">← Toute la bibliothèque</a>
     <article>

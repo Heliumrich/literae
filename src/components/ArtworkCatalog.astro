@@ -15,9 +15,13 @@ const allTags = [...new Set(artworks.flatMap((work) => parseTags(work.tags)))].s
   a.localeCompare(b, "fr"),
 );
 const firstPage = artworks.slice(0, PAGE_SIZE);
+const latest = order === 'nouveautes';
+const description = latest
+  ? 'Retrouvez les derniers tableaux, fresques et sculptures ajoutés à la galerie Literae, avec leurs notices et leurs images à explorer en détail.'
+  : 'Parcourez le catalogue d’art chrétien de Literae. Recherchez des œuvres par titre, artiste ou époque, lisez leurs notices et zoomez sur les images.';
 ---
 
-<BaseLayout gallery canonicalPath="/oeuvres" title="Œuvres" description="Catalogue des œuvres d’art chrétien de Literae">
+<BaseLayout gallery canonicalPath="/oeuvres" title={latest ? "Nouvelles œuvres" : "Œuvres d’art chrétien"} description={description}>
   <script is:inline slot="head">
     if (['q', 'tags', 'p'].some(key => new URLSearchParams(location.search).has(key))) {
       document.documentElement.setAttribute('data-art-catalog-pending', '');

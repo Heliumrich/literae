@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import CollectionHeader from '../CollectionHeader.astro';
 import CatalogToolbar from '../CatalogToolbar.astro';
 import BookCard from '../books/BookCard.astro';
-import { bookItem, bookPagePath, type BookOrder, type LibraryBook } from '../../lib/books';
+import { bookCatalogSeo, bookItem, bookPagePath, type BookOrder, type LibraryBook } from '../../lib/books';
 import { fetchBooks } from '../../lib/books-server';
 import { PAGE_SIZE } from '../../lib/catalog';
 import { pagerHtml } from '../../lib/catalog-ui';
@@ -15,7 +15,7 @@ const visible = books.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SI
 const catalogue = JSON.stringify(books.map(book => bookItem(book))).replaceAll('<', '\\u003c');
 const tags = [...new Set(books.flatMap(book => book.tags))].sort((a, b) => a.localeCompare(b, 'fr'));
 ---
-<BaseLayout canonicalPath={bookPagePath(currentPage)} title={currentPage === 1 ? "Bibliothèque" : `Bibliothèque – Page ${currentPage}`} description="Textes anciens et ouvrages choisis : parcourez la bibliothèque de Literae et lisez les livres en ligne.">
+<BaseLayout canonicalPath={bookPagePath(currentPage)} {...bookCatalogSeo(currentPage, order)}>
   <script is:inline slot="head">
     if (['p', 'q', 'tags', 'sort', 'mode', 'view'].some(key => new URLSearchParams(location.search).has(key))) {
       document.documentElement.setAttribute('data-book-catalog-pending', '');

@@ -1,4 +1,5 @@
 ---
+import { seoDescription } from "../../lib/seo";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { fetchAllFromDirectus } from "../../lib/directus";
 import { parseTags } from "../../lib/catalog";
@@ -30,10 +31,12 @@ const french = prayerStanzas(prayer.text_french);
 const latin = prayerStanzas(prayer.text_latin);
 const hasFrench = french.length > 0;
 const hasLatin = latin.length > 0;
+const languages = hasFrench && hasLatin ? "en français et en latin" : hasFrench ? "en français" : "en latin";
+const description = seoDescription(prayer.description || "", `${title}, à lire et à réciter ${languages} dans le mémento des prières catholiques de Literae.`);
 const initialMode = hasFrench && hasLatin ? "both" : hasFrench ? "fr" : "la";
 ---
 
-<BaseLayout title={title} description={prayer.description?.slice(0, 160) || title}>
+<BaseLayout title={title} description={description}>
   <main>
     <div class="page-wrap">
       <a href="/prieres" class="detail-back">← Toutes les prières</a>

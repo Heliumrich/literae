@@ -6,19 +6,20 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ArtworkCard from './ArtworkCard.astro';
 import Fleur from './Fleur.astro';
 import BookCard from './books/BookCard.astro';
-import { MAIN_BASE } from '../lib/site-links';
+import { canonicalPersonLinks, MAIN_BASE } from '../lib/site-links';
 import type { LibraryBook } from '../lib/books';
 import { fileIdOf, getAssetURL, getArtworkTitle, looksLikeHtml } from '../lib/directus';
 import { parsePersonTypes, personTypeLabel, personWorksPageHref } from '../lib/people';
 import { pagerHtml } from '../lib/catalog-ui';
 import { isDoreArtwork } from '../lib/artworks';
+import { seoDescription } from '../lib/seo';
 import { PERSON_WORKS_PER_PAGE } from '../lib/person-pages';
 
 interface Props { person: any; createdWorks: any[]; depictedWorks: any[]; books: LibraryBook[]; page?: number; dogmas: Dogma[] }
 const { person, createdWorks, depictedWorks, books, page = 1, dogmas } = Astro.props;
 const biography = person.biography || '';
 const legacyBiography = looksLikeHtml(biography);
-const biographyHtml = legacyBiography ? biography : micromark(biography);
+const biographyHtml = canonicalPersonLinks(legacyBiography ? biography : micromark(biography));
 const pages = Math.ceil(createdWorks.length / PERSON_WORKS_PER_PAGE);
 const visibleWorks = createdWorks.slice((page - 1) * PERSON_WORKS_PER_PAGE, page * PERSON_WORKS_PER_PAGE);
 const galleryItems = createdWorks.map(work => ({
@@ -38,12 +39,19 @@ const dates =
   person.birth_year || person.death_year
     ? [person.birth_year || "?", person.death_year || ""].join(" – ")
     : null;
+const notice = seoDescription(person.short_description || '', biography);
+const roleNames = types.map(type => personTypeLabel(type)).join(', ');
+const description = page > 1
+  ? `Page ${page} des œuvres de ${person.name}. Découvrez la collection d’art de Literae et les notices de chaque œuvre.`
+  : notice && notice.length < 60
+    ? `${notice} Retrouvez les œuvres ou ouvrages associés sur Literae.`
+    : notice || [person.name, roleNames, dates].filter(Boolean).join(' · ') + '. Retrouvez sa notice et les œuvres ou ouvrages associés sur Literae.';
 ---
 
 <BaseLayout
   gallery
   title={page > 1 ? `${person.name} – Œuvres, page ${page}` : person.name}
-  description={person.short_description || `Notice de ${person.name}`}
+  description={description}
 >
   <main>
     <div class="page-wrap">

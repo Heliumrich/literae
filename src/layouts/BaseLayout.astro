@@ -2,22 +2,24 @@
 import "../styles/global.css";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { seoDescription } from "../lib/seo";
 import { ART_ORIGIN, MAIN_ORIGIN } from "../lib/site-links";
 
 interface Props {
-  title?: string;
-  description?: string;
+  title: string;
+  description: string;
   gallery?: boolean;
   canonicalPath?: string;
 }
 
 const {
-  title = "Literae",
-  description = "Literae – un lieu pour lire la Sainte Écriture, contempler l’art chrétien, prier avec les mots de l’Église, et marcher au rythme de l’année liturgique.",
+  title,
+  description: sourceDescription,
   gallery = false,
   canonicalPath: explicitCanonicalPath,
 } = Astro.props;
 
+const description = seoDescription(sourceDescription);
 const fullTitle = title === "Literae" ? title : `${title} – Literae`;
 // Canonical URLs keep real pagination paths and never include filter/search parameters.
 const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
@@ -25,7 +27,7 @@ const isArtPath =
   pathname === "/art" ||
   pathname.startsWith("/oeuvres") ||
   pathname.startsWith("/personnalites");
-const canonicalPath = explicitCanonicalPath || (pathname === "/art" ? "/" : pathname);
+const canonicalPath = explicitCanonicalPath || (pathname === "/art" && MAIN_ORIGIN !== ART_ORIGIN ? "/" : pathname);
 const canonical = new URL(canonicalPath, `${isArtPath ? ART_ORIGIN : MAIN_ORIGIN}/`).href;
 ---
 

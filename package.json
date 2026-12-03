@@ -28,6 +28,7 @@
     "@tailwindcss/vite": "4.3.3",
     "astro": "7.4.4",
     "better-sqlite3": "13.0.3",
+    "entities": "4.5.0",
     "epubjs": "0.3.93",
     "micromark": "4.0.3",
     "openseadragon": "6.1.1",

@@ -11,6 +11,17 @@ export function bookPagePath(page: number, order?: BookOrder) {
   return page > 1 ? `${base}/page/${page}` : base;
 }
 
+export function bookCatalogSeo(page: number, order?: BookOrder) {
+  const title = order === 'nouveautes' ? 'Nouveautés de la bibliothèque' : order === 'selection' ? 'Sélection de la bibliothèque' : 'Bibliothèque';
+  const lead = order === 'nouveautes' ? 'Retrouvez les derniers ouvrages ajoutés à Literae.'
+    : order === 'selection' ? 'Parcourez la sélection d’ouvrages catholiques de Literae.'
+    : 'Parcourez les ouvrages catholiques de la bibliothèque Literae.';
+  return {
+    title: page > 1 ? `${title} – Page ${page}` : title,
+    description: `${page > 1 ? `Page ${page}. ` : ''}${lead} Lisez les textes en ligne ou téléchargez les éditions disponibles en EPUB.`,
+  };
+}
+
 export type BookEdition = { id: string; label: string; url: string; downloadUrl: string; size: number };
 export type LibraryBook = {
   id: string; slug: string; title: string; description: string; cover: string | null;

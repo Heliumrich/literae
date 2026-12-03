@@ -1,4 +1,5 @@
 ---
+import { seoDescription } from '../../../lib/seo';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import MusicNav from '../../../components/music/MusicNav.astro';
 import MusicTags from '../../../components/music/MusicTags.astro';
@@ -6,7 +7,7 @@ import MusicDescription from '../../../components/music/MusicDescription.astro';
 import MusicCard from '../../../components/music/MusicCard.astro';
 import Fleur from '../../../components/Fleur.astro';
 import { fetchMusicCatalog } from '../../../lib/music-server';
-import { albumMusicItem, musicExcerpt, musicTypeLabel, type MusicAlbum, type MusicalArtist } from '../../../lib/music';
+import { albumMusicItem, musicTypeLabel, type MusicAlbum, type MusicalArtist } from '../../../lib/music';
 import '../../../styles/music.css';
 export const prerender = true;
 export async function getStaticPaths() {
@@ -18,7 +19,7 @@ export async function getStaticPaths() {
 interface Props { artist: MusicalArtist; albums: MusicAlbum[]; }
 const { artist, albums } = Astro.props;
 ---
-<BaseLayout title={artist.name} description={musicExcerpt(artist.description) || `Découvrir ${artist.name} et ses albums dans la collection musicale de Literae.`}>
+<BaseLayout title={artist.name} description={seoDescription(artist.description, `Découvrir ${artist.name} et ses albums dans la collection musicale de Literae.`)}>
   <main class="music-detail">
     <div class="page-wrap">
       <MusicNav active="artists" />

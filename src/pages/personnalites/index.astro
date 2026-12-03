@@ -17,7 +17,7 @@ const allTags = [...new Set(people.flatMap((person) => parseTags(person.tags)))]
 const firstPage = people.slice(0, PAGE_SIZE);
 ---
 
-<BaseLayout gallery title="Personnalités" description="Artistes, saints, souverains et écrivains du catalogue Literae">
+<BaseLayout gallery title="Personnalités" description="Parcourez les notices des artistes, saints, écrivains et souverains de Literae, avec les œuvres qu’ils ont créées ou dans lesquelles ils sont représentés.">
   <main>
     <div class="page-wrap">
       <CollectionHeader
