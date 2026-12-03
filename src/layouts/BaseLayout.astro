@@ -10,6 +10,8 @@ interface Props {
   description: string;
   gallery?: boolean;
   canonicalPath?: string;
+  preconnectImage?: string | null;
+  preconnectFetch?: string;
 }
 
 const {
@@ -17,6 +19,8 @@ const {
   description: sourceDescription,
   gallery = false,
   canonicalPath: explicitCanonicalPath,
+  preconnectImage,
+  preconnectFetch,
 } = Astro.props;
 
 const description = seoDescription(sourceDescription);
@@ -29,6 +33,9 @@ const isArtPath =
   pathname.startsWith("/personnalites");
 const canonicalPath = explicitCanonicalPath || (pathname === "/art" && MAIN_ORIGIN !== ART_ORIGIN ? "/" : pathname);
 const canonical = new URL(canonicalPath, `${isArtPath ? ART_ORIGIN : MAIN_ORIGIN}/`).href;
+const earlyAsset = preconnectFetch || preconnectImage;
+const assetUrl = earlyAsset && URL.canParse(earlyAsset) ? new URL(earlyAsset) : null;
+const preconnectOrigin = assetUrl && /^https?:$/.test(assetUrl.protocol) && assetUrl.origin !== new URL(canonical).origin ? assetUrl.origin : null;
 ---
 
 <!doctype html>
@@ -50,7 +57,7 @@ const canonical = new URL(canonicalPath, `${isArtPath ? ART_ORIGIN : MAIN_ORIGIN
     <meta name="theme-color" content="#f1eadc" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <slot name="head" />
-    {gallery && <link rel="preconnect" href="https://api.literae.ch" crossorigin />}
+    {preconnectOrigin && <link rel="preconnect" href={preconnectOrigin} crossorigin={preconnectFetch ? 'anonymous' : undefined} />}
     <script is:inline>
       try {
         var t = localStorage.getItem("scriptorium-theme");

@@ -50,6 +50,7 @@ const description = page > 1
 
 <BaseLayout
   gallery
+  preconnectImage={photoLarge || photoSrc}
   title={page > 1 ? `${person.name} – Œuvres, page ${page}` : person.name}
   description={description}
 >

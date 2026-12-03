@@ -204,7 +204,7 @@ Le [modèle Nginx](docs/nginx-scriptorium.conf) sert la page Astro `/art` à la 
 
 Le build produit :
 
-- `dist/client`, qui contient les pages, les ressources statiques et leurs variantes Brotli précompressées ;
+- `dist/client`, qui contient les pages, les ressources statiques et leurs variantes précompressées en Brotli et gzip ;
 - `dist/server`, qui contient le serveur Node minimal nécessaire au seul endpoint SQLite.
 
 ```bash
@@ -217,14 +217,14 @@ sudo systemctl restart scriptorium.service
 
 Le build inclut le chemin absolu du snapshot SQLite utilisé pour générer le comparateur ; le serveur retrouve sa base quel que soit son dossier de lancement. Reconstruire puis redémarrer applique une nouvelle base. Si le projet est déplacé, reconstruire pour enregistrer son nouveau chemin. Un `git pull` seul ne déclenche pas le build. Après chaque changement dans Directus, reconstruisez puis redéployez le site.
 
-### Brotli sur le VPS
+### Brotli et gzip sur le VPS
 
 Le build précompresse les pages HTML, les scripts, les styles, les données, le WASM et les SVG. Il écarte les petits fichiers, les variantes plus lourdes que l’original, les images matricielles et les polices. Les originaux dans `dist/client` restent disponibles.
 
 1. Installer `nginx-mod-brotli` depuis EPEL sur AlmaLinux 10 avec le paquet Nginx de la distribution. Le module doit correspondre à la version de Nginx installée. Vérifier que les modules `ngx_http_brotli_static_module` et `ngx_http_brotli_filter_module` sont chargés.
 2. Copier [le bloc des fichiers statiques](docs/nginx-literae-static.inc) vers `/etc/nginx/literae-static.inc` et régler `root` sur le chemin absolu de `dist/client`. Le processus Nginx doit pouvoir lire ce dossier.
-3. Appliquer le [modèle de vhosts](docs/nginx-scriptorium.conf), reconstruire le site et exécuter `sudo nginx -t && sudo systemctl reload nginx`. `brotli_static on` sert les `.br` du build et `brotli off` désactive l’encodage Brotli à la volée. Les routes serveur restent relayées à Astro.
+3. Appliquer le [modèle de vhosts](docs/nginx-scriptorium.conf), reconstruire le site et exécuter `sudo nginx -t && sudo systemctl reload nginx`. `brotli_static on` et `gzip_static on` servent les `.br` et `.gz` du build. L’encodage à la volée est désactivé. Les routes serveur restent relayées à Astro.
 
-Sur les deux domaines, vérifier par `GET` avec `Accept-Encoding: br` qu’un JS et une page renvoient `Content-Encoding: br` et `Vary: Accept-Encoding`. Avec `Accept-Encoding: identity`, les mêmes URL renvoient les fichiers originaux. Le cache des tuiles `/art-media/` conserve sa propre configuration.
+Sur les deux domaines, vérifier par `GET` qu’un JS et une page renvoient `Content-Encoding: br` avec `Accept-Encoding: gzip, br`, `Content-Encoding: gzip` avec `Accept-Encoding: gzip` et le fichier original avec `Accept-Encoding: identity`. Vérifier `Vary: Accept-Encoding` dans les trois cas. Le cache des tuiles `/art-media/` conserve sa propre configuration.
 
 La CI GitHub exécute automatiquement les contrôles TypeScript, la vérification de la frontière statique et le build sur les pushes vers `main` et les pull requests.

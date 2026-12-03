@@ -3,10 +3,13 @@ root /srv/literae/dist/client;
 
 brotli off;
 brotli_static on;
+gzip off;
+gzip_static on;
+gzip_proxied any;
 gzip_vary off;
 add_header Vary Accept-Encoding;
 
-location ~ \.br$ {
+location ~ \.(?:br|gz)$ {
     return 404;
 }
 

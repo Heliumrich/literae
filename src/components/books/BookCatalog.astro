@@ -15,7 +15,7 @@ const visible = books.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SI
 const catalogue = JSON.stringify(books.map(book => bookItem(book))).replaceAll('<', '\\u003c');
 const tags = [...new Set(books.flatMap(book => book.tags))].sort((a, b) => a.localeCompare(b, 'fr'));
 ---
-<BaseLayout canonicalPath={bookPagePath(currentPage)} {...bookCatalogSeo(currentPage, order)}>
+<BaseLayout canonicalPath={bookPagePath(currentPage)} preconnectImage={visible.slice(0, 8).find(book => book.cover)?.cover} {...bookCatalogSeo(currentPage, order)}>
   <script is:inline slot="head">
     if (['p', 'q', 'tags', 'sort', 'mode', 'view'].some(key => new URLSearchParams(location.search).has(key))) {
       document.documentElement.setAttribute('data-book-catalog-pending', '');

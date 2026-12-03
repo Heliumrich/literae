@@ -20,7 +20,7 @@ const bookCredit = book.author ? `${book.title}, de ${book.author.name}` : book.
 const description = seoDescription(book.description,
   `${bookCredit}. ${book.editions.length ? "Lisez l’ouvrage en ligne dans la bibliothèque de Literae." : "Découvrez la fiche de l’ouvrage dans la bibliothèque de Literae."}`);
 ---
-<BaseLayout title={book.title} description={description}>
+<BaseLayout title={book.title} description={description} preconnectFetch={book.editions[0]?.url}>
   <main class="book-detail page-wrap">
     <a href="/scriptorium/bibliotheque" class="book-back">← Toute la bibliothèque</a>
     <article>

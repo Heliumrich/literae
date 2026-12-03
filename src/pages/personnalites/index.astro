@@ -3,7 +3,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import CatalogToolbar from "../../components/CatalogToolbar.astro";
 import CollectionHeader from "../../components/CollectionHeader.astro";
 import PersonCard from "../../components/PersonCard.astro";
-import { fetchArtistsList } from "../../lib/directus";
+import { fetchArtistsList, fileIdOf, getAssetURL } from "../../lib/directus";
 import { PAGE_SIZE, parseTags } from "../../lib/catalog";
 import { PERSON_TYPES } from "../../lib/people";
 import { ART_HOME } from "../../lib/site-links";
@@ -15,9 +15,10 @@ const allTags = [...new Set(people.flatMap((person) => parseTags(person.tags)))]
   a.localeCompare(b, "fr"),
 );
 const firstPage = people.slice(0, PAGE_SIZE);
+const firstPortrait = firstPage.slice(0, 8).map(person => getAssetURL(fileIdOf(person.photo), 'thumbnail')).find(Boolean);
 ---
 
-<BaseLayout gallery title="Personnalités" description="Parcourez les notices des artistes, saints, écrivains et souverains de Literae, avec les œuvres qu’ils ont créées ou dans lesquelles ils sont représentés.">
+<BaseLayout gallery preconnectImage={firstPortrait} title="Personnalités" description="Parcourez les notices des artistes, saints, écrivains et souverains de Literae, avec les œuvres qu’ils ont créées ou dans lesquelles ils sont représentés.">
   <main>
     <div class="page-wrap">
       <CollectionHeader
