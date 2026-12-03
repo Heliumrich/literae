@@ -39,6 +39,17 @@ WantedBy=multi-user.target
 
 Les deux hôtes HTTPS du [vhost Nginx](nginx-scriptorium.conf) incluent `/etc/nginx/literae-art-media.inc`. Ce bloc relaie `/art-media/` vers le port 4392 et utilise `proxy_cache $literae_art_cache_zone` avec la [configuration des zones](nginx-00-literae-art-cache.conf). Les descripteurs, aperçus et niveaux jusqu’à 12 disposent de 2,5 Gio. Les autres niveaux utilisent la zone de 1,5 Gio. Valider avec `nginx -t` avant rechargement. Contrôler un DZI et un WebP sur les deux domaines, puis le statut `X-Art-Cache: HIT` à la seconde lecture.
 
+Dans le bloc `location /art-media/` de `/etc/nginx/literae-art-media.inc`, utiliser le groupe `upstream` défini dans le même fichier `conf.d` que les zones de cache. Aligner les directives suivantes et conserver les autres paramètres de la location.
+
+```nginx
+proxy_pass http://literae_art_media;
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_cache_lock on;
+```
+
+Le pool réutilise jusqu’à huit connexions inactives par worker entre Nginx et Node. Le verrou de cache laisse une seule requête remplir une entrée vide pendant que les demandes concurrentes du même objet attendent. Les visiteurs utilisent HTTP/2 côté Nginx. Le relais utilise un seul client S3 dont le SDK réutilise les connexions HTTPS en HTTP/1.1.
+
 Sur le VPS, `deploy` reconstruit le site, redémarre Astro et lance le préchauffage en arrière-plan. Pour relancer celui-ci, utiliser `sudo systemctl start --no-block literae-art-cache-warm.service`. Le [script de préchauffage](../scripts/warm-art-cache.mjs) parcourt le catalogue publié du niveau le moins détaillé au plus détaillé, jusqu’à 2,2 Gio estimés ou jusqu’au seuil d’espace libre. Les autres tuiles entrent dans le cache à la première demande.
 
 ## Aperçu local
