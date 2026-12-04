@@ -32,6 +32,8 @@
 .speech-advanced summary { cursor: pointer; }
 .speech-advanced[open] > .speech-fields { margin-top: .55rem; }
 .speech-credits { margin-top: .65rem; font-size: .72rem; color: var(--text-muted); }
+.speech-credits summary { cursor: pointer; }
+.speech-credits p { margin-top: .45rem; }
 .speech-credits a { text-decoration: underline; }
 .speech-panel {
   position: absolute;
@@ -65,6 +67,7 @@
 }
 .speech-panel button { cursor: pointer; }
 .speech-panel button:disabled { opacity: .65; cursor: default; }
+.speech-close { display: none; }
 .speech-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0 .5rem; }
 .speech-status { margin: .5rem 0 0; color: var(--text-muted); }
 .speech-status:empty { display: none; }
@@ -80,4 +83,23 @@
   background: var(--bg);
   color: var(--text);
   font: .72rem monospace;
+}
+
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  .speech-panel {
+    position: fixed;
+    inset: auto .75rem max(.75rem, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    overscroll-behavior: contain;
+  }
+  .speech-panel .speech-close {
+    display: grid;
+    float: inline-end;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin: 0 0 .25rem .5rem;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
 }

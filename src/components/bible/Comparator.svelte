@@ -58,9 +58,13 @@
   function listen(column: Column, selection?: Verse) {
     const target = selection ? column.code + ':' + selection.verse : column.code;
     const verses = selection ? [selection] : column.verses;
+    const isReverb = speech?.engine === 'reverb';
     function* chunks() {
       for (const verse of verses) {
-        for (const text of splitSpeech(verse.text, true)) yield { text, marker: column.code + ':' + verse.verse };
+        const text = verse.text.trim();
+        if (!text) continue;
+        const pieces = isReverb ? [text] : splitSpeech(text, true);
+        for (const piece of pieces) yield { text: piece, marker: column.code + ':' + verse.verse };
       }
     }
     void speech?.play(chunks(), target);
@@ -879,6 +883,7 @@
 
     .comparator-controls {
       position: relative;
+      top: auto;
       padding: 0.8rem 0.55rem;
     }
 
@@ -976,8 +981,29 @@
     }
 
     .passage-navigation {
+      grid-template-columns: var(--control-height) minmax(0, 1fr) var(--control-height);
+      align-items: center;
+      gap: .5rem;
       padding-top: 1.7rem;
     }
+
+    .passage-navigation > div { grid-column: 2; }
+
+    .passage-navigation button {
+      grid-column: 1;
+      grid-row: 1;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      background: var(--card);
+      color: var(--accent);
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    .passage-navigation button:last-child { grid-column: 3; justify-content: center; }
 
     .passage-navigation button span:not([aria-hidden]) {
       display: none;
@@ -994,5 +1020,10 @@
     .text-size-control output {
       min-width: 2.4rem;
     }
+  }
+
+  @media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+    /* The filter would anchor the fixed audio panel to the toolbar. */
+    .comparator-controls:has(:global(.speech-settings[open])) { backdrop-filter: none; }
   }
 </style>

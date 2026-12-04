@@ -47,7 +47,7 @@ type Options = {
 };
 
 export function mountSpeechControls(root: HTMLElement, options: Options) {
-  if (!speechSupported()) return { play: async () => {}, stop() {}, dispose() {} };
+  if (!speechSupported()) return { engine: 'kitten' as const, play: async () => {}, stop() {}, dispose() {} };
   const player = new SpeechPlayer(render, log);
   const play = (chunks: SpeechChunks, target: string) => player.play(chunks, { ...preferences[engine] }, target);
   const controller = { play, stop: () => player.stop(), dispose: () => player.dispose() };
@@ -57,6 +57,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     <details class="speech-settings">
       <summary aria-label="Lecture audio" title="Lecture audio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg></summary>
       <div class="speech-panel">
+        <button type="button" class="speech-close" data-speech="close" aria-label="Fermer les réglages audio">×</button>
         <label class="speech-engine">Mode <select data-speech="engine">
           <option value="kitten">Rapide · KittenTTS</option>
           <option value="reverb" disabled>Qualité · Reverb</option>
@@ -90,11 +91,14 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
           <button type="button" data-speech="copy">Copier le journal</button>
           <p class="speech-status" data-speech="copy-status" role="status"></p>
         </details>
-        <p class="speech-credits" data-speech="credits" hidden>
-          <a href="https://huggingface.co/software-mansion/Reverb-TTS">Reverb-TTS de Software Mansion AI Labs</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.<br>
-          Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. Based on Meta Llama 3.
-          <a href="/licenses/boson-higgs-audio-2.txt">Licence Boson</a> · <a href="/licenses/meta-llama-3.txt">Licence Meta</a>
-        </p>
+        <details class="speech-credits" data-speech="credits" hidden>
+          <summary>Licence</summary>
+          <p>
+            <a href="https://huggingface.co/software-mansion/Reverb-TTS">Reverb-TTS de Software Mansion AI Labs</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.<br>
+            Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. Based on Meta Llama 3.
+            <a href="/licenses/boson-higgs-audio-2.txt">Licence Boson</a> · <a href="/licenses/meta-llama-3.txt">Licence Meta</a>
+          </p>
+        </details>
       </div>
     </details>`;
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>('[data-speech=' + name + ']')!;
@@ -311,7 +315,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     gpuCheck ??= detectGpu();
     void refreshOffline();
   }, { signal });
-  document.addEventListener('pointerdown', event => { if (!root.contains(event.target as Node)) details.open = false; }, { signal });
+  find('close').addEventListener('click', () => { details.open = false; summary.focus({ preventScroll: true }); }, { signal });
+  document.addEventListener('click', event => { if (!event.composedPath().includes(root)) details.open = false; }, { signal });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && details.open) { details.open = false; summary.focus(); event.preventDefault(); }
   }, { signal });
@@ -319,5 +324,5 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   speed.replaceChildren(...SPEEDS.map(value => new Option((value + .2).toFixed(1).replace('.', ',') + '×', String(value))));
   refreshSettings();
   refreshControls();
-  return { ...controller, dispose() { listeners.abort(); player.dispose(); } };
+  return { ...controller, get engine() { return engine; }, dispose() { listeners.abort(); player.dispose(); } };
 }

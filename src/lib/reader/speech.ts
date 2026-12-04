@@ -1,9 +1,9 @@
-import { splitSpeech } from '../tts/text';
+import { splitReverbSpeech, splitSpeech } from '../tts/text';
 
 const excluded = 'nav, aside, script, style, svg, audio, video, [hidden], [aria-hidden="true"], [role="doc-footnote"], [role="doc-endnote"], [role="doc-noteref"], a[href*="literae-notes/"], .literae-cover';
 const blockSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dt, dd, div, section';
 
-export function* readerSpeechText(doc: Document, fromY?: number) {
+export function* readerSpeechText(doc: Document, fromY?: number, engine: 'kitten' | 'reverb' = 'kitten') {
   if (!doc.body || doc.querySelector('meta[name="calibre:cover"][content="true"], .literae-cover')) return;
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   let block: Element | null = null;
@@ -26,5 +26,6 @@ export function* readerSpeechText(doc: Document, fromY?: number) {
     if (started) pending += node.textContent || '';
   }
   if (pending.trim()) parts.push(pending.trim());
-  yield* splitSpeech(parts.join(' '));
+  const split = engine === 'reverb' ? splitReverbSpeech : splitSpeech;
+  yield* split(parts.join(' '));
 }

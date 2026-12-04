@@ -5,7 +5,7 @@ import { Verbalizer } from 'verbalis/core';
 import { language } from 'verbalis/fr';
 import { readSpeechAsset, readSpeechBlob } from './cache';
 import { REVERB_CODEC, REVERB_TOKENIZER, reverbVoice, reverbWeights, SAMPLE_RATE, type ReverbSettings } from './models';
-import { splitSpeech } from './text';
+import { splitReverbSpeech } from './text';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -89,8 +89,6 @@ async function loadVoice(key: ReverbSettings['voice'], step: (label: string) => 
   return voice;
 }
 
-// Limit the size of GPU allocations even when an entire verse has no sentence break.
-const REVERB_CHARS = 85;
 const GAP_SAMPLES = Math.round(SAMPLE_RATE * .12);
 
 async function synthesize(tts: TextToSpeech, gpu: GPUDevice, parts: string[], voice: Voice, step: (label: string) => void) {
@@ -138,7 +136,7 @@ worker.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     step('Normalisation du texte français · ' + data.text.length + ' caractères');
     const spoken = verbalizer.process(data.text);
     step('Découpage du texte normalisé · ' + spoken.length + ' caractères');
-    const parts = [...splitSpeech(spoken, true, REVERB_CHARS)];
+    const parts = [...splitReverbSpeech(spoken)];
     if (!parts.length) throw new Error('Aucun texte à synthétiser');
     log('Texte prêt · ' + parts.length + ' segment(s)');
     if (current?.format !== settings.format) {

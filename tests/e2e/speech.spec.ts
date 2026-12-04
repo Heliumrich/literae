@@ -128,6 +128,43 @@ test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres 
   expect(assets).toEqual([]);
 });
 
+test('sur mobile, le panneau audio reste accessible pendant le défilement', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { value: {
+      requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
+    } });
+  });
+  await page.goto(comparator + '?ref=Jean%203');
+  await page.locator('.speech-settings > summary').tap();
+  const panel = page.locator('.speech-panel');
+  const license = panel.locator('.speech-credits');
+  await expect(license.locator('summary')).toBeVisible();
+  await expect(license.getByRole('link', { name: 'Licence Boson' })).toBeHidden();
+  const boundaries = () => panel.evaluate(element => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return { top, bottom, height: window.innerHeight };
+  });
+  const initial = await boundaries();
+  expect(initial.top).toBeGreaterThanOrEqual(0);
+  expect(initial.bottom).toBeLessThanOrEqual(initial.height);
+
+  await page.dispatchEvent('body', 'pointerdown', { pointerType: 'touch' });
+  await page.evaluate(() => window.scrollBy(0, 450));
+  await expect(page.locator('.speech-settings')).toHaveAttribute('open', '');
+  await expect.poll(boundaries).toEqual(initial);
+  await license.locator('summary').tap();
+  await expect(license.getByRole('link', { name: 'Licence Boson' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Fermer les réglages audio' }).tap();
+  await expect(panel).toBeHidden();
+
+  const navButtons = page.getByRole('navigation', { name: 'Navigation dans la Bible' }).getByRole('button');
+  for (const button of await navButtons.all()) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test.describe('journal après une erreur Reverb', () => {
   test.use({ serviceWorkers: 'block' });
   for (const chapter of [false, true]) {

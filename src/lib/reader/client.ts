@@ -62,6 +62,7 @@ async function initReader(root: HTMLElement) {
     const start = sections.findIndex(section => section.index === readingIndex);
     const readingSections = sections.slice(Math.max(0, start));
     const activeEpoch = epoch;
+    const engine = speech.engine;
     const firstView = active.manager.views.all().find(view => view.index === readingIndex && view.displayed);
     const frame = firstView?.element.querySelector('iframe');
     const offset = frame ? Math.max(0, viewport.getBoundingClientRect().top - frame.getBoundingClientRect().top) : undefined;
@@ -78,7 +79,7 @@ async function initReader(root: HTMLElement) {
         if (activeEpoch !== epoch) return;
         if (!doc) continue;
         let first = true;
-        for (const text of readerSpeechText(doc, isVisible ? offset : undefined)) {
+        for (const text of readerSpeechText(doc, isVisible ? offset : undefined, engine)) {
           const follow = first && !isVisible;
           first = false;
           yield { text, onStart: follow ? () => {
