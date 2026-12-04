@@ -61,3 +61,11 @@ test('le second worker se remet en route quand la réserve redescend à cinq mor
   assert.equal(waiting.length, 12);
   assert.equal(waiting[11].slot, 1);
 });
+
+test('les longs versets Reverb sont coupés aux pauses sans perdre de mots', () => {
+  const text = 'Car Dieu a tant aimé le monde, qu’Il a donné son Fils unique, afin que quiconque croit en Lui ne périsse point, mais qu’il ait la vie éternelle.';
+  const parts = [...splitSpeech(text, true, 85)];
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every(part => part.length <= 85));
+  assert.equal(parts.join(' '), text);
+});

@@ -49,7 +49,10 @@ type Options = {
 export function mountSpeechControls(root: HTMLElement, options: Options) {
   if (!speechSupported()) return { play: async () => {}, stop() {}, dispose() {} };
   const player = new SpeechPlayer(render);
-  const play = (chunks: SpeechChunks, target: string) => player.play(chunks, { ...preferences[engine] }, target);
+  const play = (chunks: SpeechChunks, target: string) => {
+    fallbackText = '';
+    return player.play(chunks, { ...preferences[engine] }, target, { ...preferences.kitten });
+  };
   const controller = { play, stop: () => player.stop(), dispose: () => player.dispose() };
 
   root.hidden = false;
@@ -119,13 +122,14 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   let phase: SpeechState['phase'] = 'idle';
   let downloading = false;
   let playbackText = '';
+  let fallbackText = '';
   let storageText = '';
   let revision = 0;
   const listeners = new AbortController();
   const { signal } = listeners;
 
   function refreshStatus() {
-    status.textContent = [playbackText, storageText].filter(Boolean).join(' ');
+    status.textContent = [playbackText, fallbackText, storageText].filter(Boolean).join(' ');
   }
 
   function refreshControls() {
@@ -142,6 +146,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
 
   function render(state: SpeechState) {
     phase = state.phase;
+    if (state.fallback) fallbackText = 'Lecture reprise avec KittenTTS. ' + state.fallback;
     if (state.phase === 'error') details.open = true;
     playbackText = state.message || (phase === 'playing' ? 'Lecture en cours.' : phase === 'paused' ? 'Lecture en pause.' : '');
     refreshControls();
@@ -207,6 +212,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...preferences.kitten, engine: preferences.choice, reverb: preferences.reverb }));
     } catch {}
     storageText = '';
+    fallbackText = '';
     refreshSettings();
     refreshStatus();
     void refreshOffline();

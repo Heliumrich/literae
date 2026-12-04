@@ -1,11 +1,11 @@
 import { downloadSpeech } from './cache';
 import { prefetchSpeech } from './prefetch';
-import { SAMPLE_RATE, type SpeechSettings } from './models';
+import { SAMPLE_RATE, type KittenSettings, type SpeechSettings } from './models';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
 export type SpeechChunk = { text: string; marker?: string; onStart?: () => void };
 export type SpeechChunks = Iterable<SpeechChunk> | AsyncIterable<SpeechChunk>;
-export type SpeechState = { phase: 'idle' | 'loading' | 'playing' | 'paused' | 'error'; target?: string; marker?: string; message?: string };
+export type SpeechState = { phase: 'idle' | 'loading' | 'playing' | 'paused' | 'error'; target?: string; marker?: string; message?: string; fallback?: string };
 type Request = Omit<WorkerRequest, 'id'>;
 type WorkerSlot = { worker: Worker; pending?: { resolve(value: Float32Array): void; reject(error: Error): void } };
 
@@ -105,7 +105,7 @@ export class SpeechPlayer {
     }
   }
 
-  async play(chunks: SpeechChunks, settings: SpeechSettings, target: string) {
+  async play(chunks: SpeechChunks, settings: SpeechSettings, target: string, fallback?: KittenSettings) {
     if (this.state.target === target) { this.stop(); return; }
     this.stop();
     const { signal } = this.active = new AbortController();
@@ -120,9 +120,23 @@ export class SpeechPlayer {
         : 'Préparation de la voix…' });
       await resumed;
       if (signal.aborted) return;
-      const queue = prefetchSpeech(iterator, settings.engine === 'kitten' ? settings.workers : 1, signal, async (chunk, slot, keepStart) => ({
-        chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }),
-      }));
+      let activeSettings = settings;
+      let fallbackReason: string | undefined;
+      const queue = prefetchSpeech(iterator, settings.engine === 'kitten' ? settings.workers : 1, signal, async (chunk, slot, keepStart) => {
+        const selected = activeSettings;
+        try {
+          const samples = await this.request(slot, { kind: 'speak', settings: selected, text: chunk.text, keepStart });
+          return { chunk, samples, engine: selected.engine };
+        } catch (error) {
+          if (signal.aborted || selected.engine !== 'reverb' || !fallback) throw error;
+          fallbackReason = error instanceof Error ? error.message : String(error);
+          console.error('Reverb : bascule vers KittenTTS', error);
+          activeSettings = fallback;
+          this.resetWorker(slot, new Error('Passage à KittenTTS'));
+          const samples = await this.request(slot, { kind: 'speak', settings: fallback, text: chunk.text, keepStart: true });
+          return { chunk, samples, engine: fallback.engine };
+        }
+      });
       let part = await queue.take();
       if (signal.aborted) return;
       if (!part) {
@@ -132,12 +146,12 @@ export class SpeechPlayer {
       }
       let lastEnd = 0;
       while (part && !signal.aborted) {
-        const { chunk, samples } = part;
+        const { chunk, samples, engine } = part;
         const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
         buffer.getChannelData(0).set(samples);
         const source = this.source = context.createBufferSource();
         source.buffer = buffer;
-        const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
+        const rate = engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
         source.playbackRate.value = rate;
         source.connect(context.destination);
         const ended = new Promise<void>(resolve => {
@@ -154,12 +168,12 @@ export class SpeechPlayer {
         source.start(start);
         lastEnd = start + buffer.duration / rate;
         chunk.onStart?.();
-        this.set({ phase: 'playing', target, marker: chunk.marker });
+        this.set({ phase: 'playing', target, marker: chunk.marker, fallback: engine === 'kitten' ? fallbackReason : undefined });
 
         await ended;
         if (signal.aborted) return;
         this.source = undefined;
-        if (!queue.ready) this.set({ phase: 'loading', target, message: 'Préparation de la suite…' });
+        if (!queue.ready) this.set({ phase: 'loading', target, message: 'Préparation de la suite…', fallback: fallbackReason });
         part = await queue.take();
       }
       if (!signal.aborted) this.stop();
@@ -169,7 +183,7 @@ export class SpeechPlayer {
       this.set({
         phase: 'error', message: navigator.onLine
           ? settings.engine === 'reverb'
-            ? 'Reverb n’a pas pu lire ce passage. Réessayez ou choisissez Rapide (KittenTTS).'
+            ? 'Lecture impossible · ' + (error instanceof Error ? error.message : String(error))
             : 'La lecture a échoué. Réessayez ou choisissez un modèle plus léger.'
           : 'Connectez-vous pour télécharger ce modèle avant de l’écouter hors ligne.',
       });

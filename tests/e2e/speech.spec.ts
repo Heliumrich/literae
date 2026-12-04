@@ -127,3 +127,47 @@ test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres 
   await expect(voices).toHaveValue('fr_female_standard');
   expect(assets).toEqual([]);
 });
+
+test.describe('reprise après une erreur Reverb', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const chapter of [false, true]) {
+    test(chapter ? 'continue Jean 3 après une erreur sur le deuxième verset' : 'reprend Jean 3:16 après une erreur au premier verset', async ({ page, context }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'gpu', { value: {
+          requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
+        } });
+        const markers: number[] = [];
+        Object.assign(window, { speechMarkers: markers });
+        new MutationObserver(() => {
+          const verse = document.querySelector('.translation-page .verse.speaking');
+          if (verse) {
+            const number = Number(verse.getAttribute('data-verse'));
+            if (markers.at(-1) !== number) markers.push(number);
+          }
+        }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+      const audio = 'const samples = new Float32Array(4800).fill(.1); self.postMessage({ id, samples });';
+      const workerOptions = { contentType: 'text/javascript' };
+      await context.route('**/scriptorium/speech-worker-*.js', route => {
+        const reverb = route.request().url().includes('speech-worker-reverb-');
+        return route.fulfill({
+          ...workerOptions,
+          body: reverb
+            ? 'let calls = 0; self.onmessage = ({ data: { id } }) => { if (calls++ >= ' + (chapter ? '1' : '0') + ') { self.postMessage({ id, error: "GPU indisponible" }); return; } ' + audio + ' };'
+            : 'self.onmessage = ({ data: { id } }) => { ' + audio + ' };',
+        });
+      });
+
+      await page.goto(comparator + (chapter ? '?ref=Jean%203' : '?ref=Jean%203%3A16'));
+      await page.locator('.speech-settings > summary').click();
+      await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
+      await page.getByRole('button', { name: 'Activer l’écoute' }).click();
+      if (chapter) await page.getByRole('button', { name: /Écouter le passage/ }).first().click();
+      else await page.locator('.verse-speech').first().click();
+      await expect.poll(() => page.evaluate(() =>
+        (window as Window & { speechMarkers?: number[] }).speechMarkers?.slice(0, 3))).toEqual(chapter ? [1, 2, 3] : [16]);
+      await page.locator('.speech-settings > summary').click();
+      await expect(page.locator('[data-speech=status]')).toContainText('Lecture reprise avec KittenTTS. GPU indisponible');
+    });
+  }
+});
