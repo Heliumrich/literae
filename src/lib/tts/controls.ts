@@ -48,11 +48,8 @@ type Options = {
 
 export function mountSpeechControls(root: HTMLElement, options: Options) {
   if (!speechSupported()) return { play: async () => {}, stop() {}, dispose() {} };
-  const player = new SpeechPlayer(render);
-  const play = (chunks: SpeechChunks, target: string) => {
-    fallbackText = '';
-    return player.play(chunks, { ...preferences[engine] }, target, { ...preferences.kitten });
-  };
+  const player = new SpeechPlayer(render, log);
+  const play = (chunks: SpeechChunks, target: string) => player.play(chunks, { ...preferences[engine] }, target);
   const controller = { play, stop: () => player.stop(), dispose: () => player.dispose() };
 
   root.hidden = false;
@@ -87,6 +84,12 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
         </div>
         <button type="button" data-speech="download">Télécharger pour le mode hors ligne</button>
         <p class="speech-status" role="status" data-speech="status"></p>
+        <details class="speech-diagnostic" data-speech="diagnostic" hidden>
+          <summary>Journal audio</summary>
+          <textarea data-speech="journal" readonly rows="7" aria-label="Journal de diagnostic audio"></textarea>
+          <button type="button" data-speech="copy">Copier le journal</button>
+          <p class="speech-status" data-speech="copy-status" role="status"></p>
+        </details>
         <p class="speech-credits" data-speech="credits" hidden>
           <a href="https://huggingface.co/software-mansion/Reverb-TTS">Reverb-TTS de Software Mansion AI Labs</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.<br>
           Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. Based on Meta Llama 3.
@@ -114,6 +117,10 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   const stop = find<HTMLButtonElement>('stop');
   const download = find<HTMLButtonElement>('download');
   const status = find<HTMLParagraphElement>('status');
+  const diagnostic = find<HTMLDetailsElement>('diagnostic');
+  const journal = find<HTMLTextAreaElement>('journal');
+  const copyStatus = find('copy-status');
+  const entries: string[] = [];
 
   const preferences = readPreferences();
   let engine: Engine = 'kitten';
@@ -122,14 +129,34 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   let phase: SpeechState['phase'] = 'idle';
   let downloading = false;
   let playbackText = '';
-  let fallbackText = '';
   let storageText = '';
   let revision = 0;
   const listeners = new AbortController();
   const { signal } = listeners;
 
+  function log(message: string) {
+    const line = '[' + (performance.now() / 1000).toFixed(2) + ' s] ' + message;
+    entries.push(line);
+    if (entries.length > 200) entries.shift();
+    diagnostic.hidden = false;
+    journal.value = entries.join('\n');
+    journal.scrollTop = journal.scrollHeight;
+    console.debug('[Literae audio]', line);
+  }
+
+  find('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(journal.value);
+      copyStatus.textContent = 'Journal copié.';
+    } catch {
+      journal.focus();
+      journal.select();
+      copyStatus.textContent = 'Journal sélectionné. Copiez-le depuis le navigateur.';
+    }
+  }, { signal });
+
   function refreshStatus() {
-    status.textContent = [playbackText, fallbackText, storageText].filter(Boolean).join(' ');
+    status.textContent = [playbackText, storageText].filter(Boolean).join(' ');
   }
 
   function refreshControls() {
@@ -146,8 +173,10 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
 
   function render(state: SpeechState) {
     phase = state.phase;
-    if (state.fallback) fallbackText = 'Lecture reprise avec KittenTTS. ' + state.fallback;
-    if (state.phase === 'error') details.open = true;
+    if (state.phase === 'error') {
+      details.open = true;
+      diagnostic.open = true;
+    }
     playbackText = state.message || (phase === 'playing' ? 'Lecture en cours.' : phase === 'paused' ? 'Lecture en pause.' : '');
     refreshControls();
     refreshStatus();
@@ -212,7 +241,6 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...preferences.kitten, engine: preferences.choice, reverb: preferences.reverb }));
     } catch {}
     storageText = '';
-    fallbackText = '';
     refreshSettings();
     refreshStatus();
     void refreshOffline();

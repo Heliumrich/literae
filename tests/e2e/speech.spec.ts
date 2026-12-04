@@ -128,10 +128,10 @@ test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres 
   expect(assets).toEqual([]);
 });
 
-test.describe('reprise après une erreur Reverb', () => {
+test.describe('journal après une erreur Reverb', () => {
   test.use({ serviceWorkers: 'block' });
   for (const chapter of [false, true]) {
-    test(chapter ? 'continue Jean 3 après une erreur sur le deuxième verset' : 'reprend Jean 3:16 après une erreur au premier verset', async ({ page, context }) => {
+    test(chapter ? 'diagnostique l’arrêt de Jean 3 au deuxième verset' : 'diagnostique l’échec de Jean 3:16 sans changer de moteur', async ({ page, context }) => {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'gpu', { value: {
           requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
@@ -147,13 +147,15 @@ test.describe('reprise après une erreur Reverb', () => {
         }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
       });
       const audio = 'const samples = new Float32Array(4800).fill(.1); self.postMessage({ id, samples });';
+      const workersUsed: string[] = [];
       const workerOptions = { contentType: 'text/javascript' };
       await context.route('**/scriptorium/speech-worker-*.js', route => {
         const reverb = route.request().url().includes('speech-worker-reverb-');
+        workersUsed.push(reverb ? 'reverb' : 'kitten');
         return route.fulfill({
           ...workerOptions,
           body: reverb
-            ? 'let calls = 0; self.onmessage = ({ data: { id } }) => { if (calls++ >= ' + (chapter ? '1' : '0') + ') { self.postMessage({ id, error: "GPU indisponible" }); return; } ' + audio + ' };'
+            ? 'let calls = 0; self.onmessage = ({ data: { id } }) => { self.postMessage({ id, log: "Normalisation du texte" }); self.postMessage({ id, log: "Synthèse Reverb" }); if (calls++ >= ' + (chapter ? '1' : '0') + ') { self.postMessage({ id, error: "GPU indisponible" }); return; } ' + audio + ' };'
             : 'self.onmessage = ({ data: { id } }) => { ' + audio + ' };',
         });
       });
@@ -164,10 +166,27 @@ test.describe('reprise après une erreur Reverb', () => {
       await page.getByRole('button', { name: 'Activer l’écoute' }).click();
       if (chapter) await page.getByRole('button', { name: /Écouter le passage/ }).first().click();
       else await page.locator('.verse-speech').first().click();
-      await expect.poll(() => page.evaluate(() =>
-        (window as Window & { speechMarkers?: number[] }).speechMarkers?.slice(0, 3))).toEqual(chapter ? [1, 2, 3] : [16]);
-      await page.locator('.speech-settings > summary').click();
-      await expect(page.locator('[data-speech=status]')).toContainText('Lecture reprise avec KittenTTS. GPU indisponible');
+      await expect(page.locator('[data-speech=status]')).toContainText('Lecture interrompue · GPU indisponible');
+      if (chapter) {
+        expect(await page.evaluate(() => (window as Window & { speechMarkers?: number[] }).speechMarkers)).toEqual([1]);
+      }
+      expect(workersUsed).toEqual(['reverb']);
+      await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
+      const journal = page.getByRole('textbox', { name: 'Journal de diagnostic audio' });
+      await expect(journal).toBeVisible();
+      const content = await journal.inputValue();
+      expect(content).toContain('Normalisation du texte');
+      expect(content).toContain('Synthèse Reverb');
+      expect(content).toContain('GPU indisponible');
+      expect(content).not.toContain('Car Dieu');
+      const copy = page.getByRole('button', { name: 'Copier le journal' });
+      await expect(copy).toBeVisible();
+      if (!chapter) {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await copy.click();
+        await expect(page.locator('[data-speech=copy-status]')).toHaveText('Journal copié.');
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
+      }
     });
   }
 });

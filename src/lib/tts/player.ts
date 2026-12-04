@@ -1,25 +1,29 @@
 import { downloadSpeech } from './cache';
 import { prefetchSpeech } from './prefetch';
-import { SAMPLE_RATE, type KittenSettings, type SpeechSettings } from './models';
+import { SAMPLE_RATE, type SpeechSettings } from './models';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
 export type SpeechChunk = { text: string; marker?: string; onStart?: () => void };
 export type SpeechChunks = Iterable<SpeechChunk> | AsyncIterable<SpeechChunk>;
-export type SpeechState = { phase: 'idle' | 'loading' | 'playing' | 'paused' | 'error'; target?: string; marker?: string; message?: string; fallback?: string };
+export type SpeechState = { phase: 'idle' | 'loading' | 'playing' | 'paused' | 'error'; target?: string; marker?: string; message?: string };
 type Request = Omit<WorkerRequest, 'id'>;
-type WorkerSlot = { worker: Worker; pending?: { resolve(value: Float32Array): void; reject(error: Error): void } };
+type WorkerSlot = { worker: Worker; pending?: { id: number; resolve(value: Float32Array): void; reject(error: Error): void } };
 
 export const speechSupported = () => typeof AudioContext !== 'undefined'
   && typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined';
 
 export class SpeechPlayer {
   private workers: (WorkerSlot | undefined)[] = [];
+  private nextRequest = 0;
   private context?: AudioContext;
   private source?: AudioBufferSourceNode;
   private active?: AbortController;
   private state: SpeechState = { phase: 'idle' };
 
-  constructor(private update: (state: SpeechState) => void) {}
+  constructor(
+    private update: (state: SpeechState) => void,
+    private log: (message: string) => void,
+  ) {}
 
   private set(state: SpeechState) {
     this.state = state;
@@ -33,21 +37,36 @@ export class SpeechPlayer {
         : new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
       const slot: WorkerSlot = this.workers[index] = { worker };
       worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+        if (this.workers[index] !== slot) return;
+        if ('log' in data) {
+          this.log('Worker ' + (index + 1) + ' · ' + data.log);
+          return;
+        }
         const call = slot.pending;
+        if (call?.id !== data.id) return;
         slot.pending = undefined;
-        if (data.samples) call?.resolve(data.samples);
-        else call?.reject(new Error(data.error || 'Audio indisponible'));
+        if ('samples' in data) {
+          this.log('Synthèse #' + data.id + ' · tampon reçu (' + data.samples.length + ' échantillons)');
+          call.resolve(data.samples);
+        } else {
+          this.log('Échec synthèse #' + data.id + ' · ' + data.error);
+          call.reject(new Error(data.error));
+        }
       };
       worker.onerror = event => {
         event.preventDefault();
         if (this.workers[index] !== slot) return;
-        this.resetWorker(index, new Error(event.message || 'Moteur audio indisponible'));
+        const error = event.message || 'Moteur audio indisponible';
+        this.log('Erreur worker ' + (index + 1) + ' · ' + error);
+        this.resetWorker(index, new Error(error));
       };
     }
     const slot = this.workers[index]!;
+    const id = ++this.nextRequest;
+    this.log('Synthèse #' + id + ' · envoyée au worker ' + (index + 1) + ' (' + request.text.length + ' caractères)');
     return new Promise<Float32Array>((resolve, reject) => {
-      slot.pending = { resolve, reject };
-      try { slot.worker.postMessage({ id: 1, ...request } satisfies WorkerRequest); }
+      slot.pending = { id, resolve, reject };
+      try { slot.worker.postMessage({ id, ...request } satisfies WorkerRequest); }
       catch (error) {
         slot.pending = undefined;
         reject(error);
@@ -92,25 +111,31 @@ export class SpeechPlayer {
       if (this.state.phase === 'playing') {
         this.set({ ...this.state, phase: 'paused' });
         await context.suspend();
+        this.log('Lecture mise en pause');
       } else if (this.state.phase === 'paused') {
         this.set({ ...this.state, phase: 'playing' });
         await context.resume();
+        this.log('Lecture reprise');
       }
     } catch (error) {
       if (this.active) {
         this.stop();
+        this.log('Erreur de reprise audio · ' + String(error));
         this.set({ phase: 'error', message: 'Impossible de reprendre la lecture audio.' });
         console.error(error);
       }
     }
   }
 
-  async play(chunks: SpeechChunks, settings: SpeechSettings, target: string, fallback?: KittenSettings) {
-    if (this.state.target === target) { this.stop(); return; }
+  async play(chunks: SpeechChunks, settings: SpeechSettings, target: string) {
+    if (this.state.target === target) { this.log('Lecture arrêtée'); this.stop(); return; }
     this.stop();
     const { signal } = this.active = new AbortController();
     const iterator = (chunks as AsyncIterable<SpeechChunk>)[Symbol.asyncIterator]?.()
       ?? (chunks as Iterable<SpeechChunk>)[Symbol.iterator]();
+    let stage = 'Ouverture de la sortie audio';
+    this.log('Lecture demandée · ' + target + ' · ' + (settings.engine === 'reverb' ? 'Reverb' : 'KittenTTS ' + settings.model)
+      + ' ' + settings.format.toUpperCase() + ' · ' + settings.voice);
     try {
       // Start/resume Web Audio inside the initiating click, before any await.
       const context = this.context ??= new AudioContext();
@@ -120,38 +145,29 @@ export class SpeechPlayer {
         : 'Préparation de la voix…' });
       await resumed;
       if (signal.aborted) return;
-      let activeSettings = settings;
-      let fallbackReason: string | undefined;
+      this.log('Sortie audio prête · ' + context.state);
+      stage = 'Préparation du premier morceau';
       const queue = prefetchSpeech(iterator, settings.engine === 'kitten' ? settings.workers : 1, signal, async (chunk, slot, keepStart) => {
-        const selected = activeSettings;
-        try {
-          const samples = await this.request(slot, { kind: 'speak', settings: selected, text: chunk.text, keepStart });
-          return { chunk, samples, engine: selected.engine };
-        } catch (error) {
-          if (signal.aborted || selected.engine !== 'reverb' || !fallback) throw error;
-          fallbackReason = error instanceof Error ? error.message : String(error);
-          console.error('Reverb : bascule vers KittenTTS', error);
-          activeSettings = fallback;
-          this.resetWorker(slot, new Error('Passage à KittenTTS'));
-          const samples = await this.request(slot, { kind: 'speak', settings: fallback, text: chunk.text, keepStart: true });
-          return { chunk, samples, engine: fallback.engine };
-        }
+        this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
+        return { chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }) };
       });
       let part = await queue.take();
       if (signal.aborted) return;
       if (!part) {
         this.stop();
+        this.log('Aucun morceau de texte disponible');
         this.set({ phase: 'error', message: 'Aucun texte à lire à cet endroit.' });
         return;
       }
       let lastEnd = 0;
       while (part && !signal.aborted) {
-        const { chunk, samples, engine } = part;
+        stage = 'Lecture du tampon audio';
+        const { chunk, samples } = part;
         const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
         buffer.getChannelData(0).set(samples);
         const source = this.source = context.createBufferSource();
         source.buffer = buffer;
-        const rate = engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
+        const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
         source.playbackRate.value = rate;
         source.connect(context.destination);
         const ended = new Promise<void>(resolve => {
@@ -168,25 +184,27 @@ export class SpeechPlayer {
         source.start(start);
         lastEnd = start + buffer.duration / rate;
         chunk.onStart?.();
-        this.set({ phase: 'playing', target, marker: chunk.marker, fallback: engine === 'kitten' ? fallbackReason : undefined });
+        this.log('Lecture du morceau' + (chunk.marker ? ' · ' + chunk.marker : ''));
+        this.set({ phase: 'playing', target, marker: chunk.marker });
 
         await ended;
         if (signal.aborted) return;
         this.source = undefined;
-        if (!queue.ready) this.set({ phase: 'loading', target, message: 'Préparation de la suite…', fallback: fallbackReason });
+        stage = 'Préparation du morceau suivant';
+        if (!queue.ready) {
+          this.log('Attente du prochain tampon audio');
+          this.set({ phase: 'loading', target, message: 'Préparation de la suite…' });
+        }
         part = await queue.take();
       }
-      if (!signal.aborted) this.stop();
+      if (!signal.aborted) { this.log('Lecture terminée'); this.stop(); }
     } catch (error) {
       if (signal.aborted) return;
       this.stop();
-      this.set({
-        phase: 'error', message: navigator.onLine
-          ? settings.engine === 'reverb'
-            ? 'Lecture impossible · ' + (error instanceof Error ? error.message : String(error))
-            : 'La lecture a échoué. Réessayez ou choisissez un modèle plus léger.'
-          : 'Connectez-vous pour télécharger ce modèle avant de l’écouter hors ligne.',
-      });
+      const message = error instanceof Error ? error.message : String(error);
+      this.log(stage + ' · échec · ' + message);
+      if (settings.engine === 'reverb') this.resetWorker(0, new Error(message));
+      this.set({ phase: 'error', message: 'Lecture interrompue · ' + message });
       console.error(error);
     } finally {
       void Promise.resolve(iterator.return?.()).catch(() => {});
