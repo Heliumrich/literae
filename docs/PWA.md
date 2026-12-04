@@ -56,7 +56,7 @@ Le build ajoute à `dist/client` :
 
 La base source ne change pas. Son contenu devient téléchargeable publiquement pour permettre le mode hors ligne. La seule route serveur reste `/api/bible/verses` : les paramètres `pwa=latest` et `pwa=download&asset=<id>` sélectionnent le relais, isolé dans les modules PWA. Les requêtes de versets gardent leur comportement habituel. Aucun nouveau chemin n’est à ajouter au reverse proxy existant, et aucun service permanent ou appel Directus n’est ajouté.
 
-Le domaine doit être servi en HTTPS (localhost est accepté pour les tests). Le reverse proxy doit servir les fichiers statiques de `dist/client`, dont les nouveaux chemins ci-dessus, comme les ressources existantes. Ne pas appliquer de cache immuable à `sw.js`, au manifest ou à la page HTML ; les fichiers contenant leur empreinte dans le nom peuvent être mis en cache longtemps. Le worker est enregistré avec `updateViaCache: 'none'`. Servir le WASM avec `application/wasm`, le manifest avec `application/manifest+json` et le service worker comme JavaScript. Aucune configuration COOP/COEP n’est requise.
+Le domaine doit être servi en HTTPS (localhost est accepté pour les tests). Le reverse proxy doit servir les fichiers statiques de `dist/client`, dont les nouveaux chemins ci-dessus, comme les ressources existantes. Ne pas appliquer de cache immuable à `sw.js`, au manifest ou à la page HTML ; les fichiers contenant leur empreinte dans le nom peuvent être mis en cache longtemps. Le worker est enregistré avec `updateViaCache: 'none'`. Servir le WASM avec `application/wasm`, le manifest avec `application/manifest+json` et le service worker comme JavaScript. L’isolation COOP/COEP est facultative pour la PWA et sert à activer les threads WASM supplémentaires.
 
 Une politique CSP personnalisée doit autoriser les workers de même origine et WebAssembly (`worker-src 'self'` et `script-src 'wasm-unsafe-eval'` dans les directives existantes). La Bible téléchargée et les mises à jour du comparateur utilisent uniquement le domaine du site. Le processus Node du VPS doit pouvoir joindre `api.github.com`, `github.com` et les hébergements d’assets GitHub en HTTPS. Aucune autorisation de connexion vers GitHub n’est nécessaire dans la CSP du navigateur.
 
@@ -64,11 +64,37 @@ Après un changement de code, le build génère un cache de ressources versionn�
 
 ## Lecture audio
 
-Le comparateur et la liseuse exécutent KittenTTS 2 dans un worker WebAssembly sur l’appareil. Le texte et l’audio restent dans le navigateur. Mini INT8 et la voix de Julien sont sélectionnés par défaut. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
+Le comparateur et la liseuse exécutent KittenTTS 2 dans des workers sur l’appareil. Par défaut, deux workers commencent la synthèse dès le départ, à raison d’un thread WebAssembly chacun. Une réserve de dix morceaux limite le calcul d’avance. À dix morceaux prêts, un seul worker continue à alimenter la réserve. Le second reprend à cinq morceaux prêts. Le texte et l’audio restent dans le navigateur. Mini INT8 et la voix de Julien sont sélectionnés par défaut. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
 
 Pour utiliser le comparateur en mode avion, téléchargez la Bible puis cliquez sur **Télécharger pour le mode hors ligne** dans les réglages audio. Le cache audio contient le moteur commun et les poids du modèle au format sélectionné. Si vous changez de modèle ou de format, téléchargez ce choix avant de vous déconnecter. Les mises à jour ordinaires du comparateur préservent ce cache. Le navigateur peut libérer ce stockage selon ses règles de quota.
 
 Les poids, le vocabulaire et les voix sont téléchargés depuis des révisions KittenML fixées dans le code. Si vous ajoutez une CSP personnalisée, autorisez `huggingface.co` et les hôtes de fichiers vers lesquels il redirige dans `connect-src` lors du téléchargement. Les fichiers du moteur sont servis par Literae. [KittenTTS 2](https://github.com/KittenML/KittenTTS/blob/main/docs/kitten-tts-2-tiny.md) · [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/tree/main/js/web) · [Code et compilation d’eSpeak NG](https://github.com/echogarden-project/espeak-ng-emscripten/tree/ea36b43595facf07f1c5dc487b9f0de3340c1b5e)
+
+### Activer plusieurs threads WebAssembly par worker
+
+Le réglage **Threads WASM par worker** propose 1, 2 ou 4 threads lorsque `window.crossOriginIsolated` vaut `true`. Pour comparer leur effet sur un même verset, gardez **Workers** sur 1. Le réglage **Workers** fonctionne aussi sur les pages sans isolation.
+
+Sur Nginx, ajoutez les deux `map` ci-dessous dans le contexte `http`. L’isolation s’applique aux pages de lecture, au worker de synthèse et au moteur qui démarre ses propres threads.
+
+```nginx
+map $uri $literae_audio_coop {
+    default "";
+    ~^/scriptorium/(comparateur(?:/.*)?|bibliotheque/[^/]+(?:/.*)?)$ same-origin;
+}
+map $uri $literae_audio_coep {
+    default "";
+    ~^/scriptorium/(comparateur(?:/.*)?|bibliotheque/[^/]+(?:/.*)?|speech-worker-.*[.]js|tts/.*)$ credentialless;
+}
+```
+
+Dans `nginx-literae-static.inc`, à côté du `add_header Vary Accept-Encoding` au niveau du serveur, ajoutez les deux directives suivantes.
+
+```nginx
+add_header Cross-Origin-Opener-Policy $literae_audio_coop always;
+add_header Cross-Origin-Embedder-Policy $literae_audio_coep always;
+```
+
+Après validation et rechargement de Nginx, ouvrez une nouvelle fenêtre de navigation privée pour tester avec des en-têtes frais. Dans une PWA déjà installée, actualisez l’interface du comparateur pour remplacer les réponses conservées par son service worker. Vérifiez l’affichage des illustrations et l’ouverture des EPUB selon leurs sources. `credentialless` omet les identifiants des requêtes externes en mode `no-cors`.
 
 ## Validation
 

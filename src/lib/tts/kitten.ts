@@ -101,10 +101,10 @@ function trimAudio(waveform: Float32Array, durations: BigInt64Array, keepStart: 
 let runtime: Promise<typeof Ort> | undefined;
 let phonemizer: ReturnType<typeof loadPhonemizer> | undefined;
 
-async function loadRuntime(): Promise<typeof Ort> {
+async function loadRuntime(threads: SpeechSettings['wasmThreads']): Promise<typeof Ort> {
   const url = absoluteRuntimeUrl('ort.wasm.min.js');
   const ort: typeof Ort = await import(/* @vite-ignore */ url);
-  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? threads : 1;
   ort.env.wasm.wasmPaths = {
     mjs: absoluteRuntimeUrl('ort-wasm-simd-threaded.js'),
     wasm: absoluteRuntimeUrl('ort-wasm-simd-threaded.wasm'),
@@ -115,7 +115,7 @@ async function loadRuntime(): Promise<typeof Ort> {
 export async function loadKitten(settings: SpeechSettings) {
   const urls = modelUrls(settings);
   const [ort, phonemize, vocab, voices, weights] = await Promise.all([
-    runtime ??= loadRuntime().catch(error => { runtime = undefined; throw error; }),
+    runtime ??= loadRuntime(settings.wasmThreads).catch(error => { runtime = undefined; throw error; }),
     phonemizer ??= loadPhonemizer().catch(error => { phonemizer = undefined; throw error; }),
     readSpeechAsset(urls.vocab, true).then(response => response.json() as Promise<Record<string, number>>),
     readSpeechAsset(urls.voices, true).then(response => response.arrayBuffer()).then(bytes => unzipSync(new Uint8Array(bytes))),

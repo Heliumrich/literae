@@ -27,6 +27,10 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await expect(voices.getByRole('option')).toHaveText(['Gabriel', 'Nicolas', 'Juliette']);
   await expect(voices).toHaveValue('gabriel');
   await voices.selectOption('nicolas');
+  const workers = page.getByRole('combobox', { name: 'Workers', exact: true });
+  await expect(workers).toHaveValue('2');
+  await workers.selectOption('1');
+  await expect(page.getByRole('combobox', { name: 'Threads WASM par worker' })).toBeDisabled();
   const speed = page.getByRole('combobox', { name: 'Vitesse', exact: true });
   await expect(speed).toHaveValue('0.8');
   await expect(speed.getByRole('option', { name: '1,0×', exact: true })).toHaveAttribute('value', '0.8');
@@ -43,6 +47,7 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await expect(page.getByRole('combobox', { name: 'Format', exact: true })).toHaveValue('int4');
   await expect(page.getByRole('combobox', { name: 'Voix', exact: true })).toHaveValue('nicolas');
   await expect(page.getByRole('combobox', { name: 'Vitesse', exact: true })).toHaveValue('1.2');
+  await expect(workers).toHaveValue('1');
   expect(assets).toEqual([]);
 });
 
@@ -72,7 +77,10 @@ test('le comparateur synthétise un nouveau verset après réouverture hors lign
   await offline.goto(comparator + '?ref=Gen%C3%A8se%201%3A1-2');
   await offline.locator('.speech-settings summary').click();
   await offline.getByRole('button', { name: 'Activer l’écoute' }).click();
+  const workersStarted: string[] = [];
+  offline.on('worker', worker => workersStarted.push(worker.url()));
   await offline.getByRole('button', { name: /Écouter le passage/ }).first().click();
+  await expect.poll(() => workersStarted.filter(url => url.includes('speech-worker-')).length).toBe(2);
   const speaking = offline.locator('.translation-page').first().locator('.verse.speaking');
   await expect(speaking).toHaveAttribute('data-verse', '1', { timeout: 35000 });
   await expect(speaking).toHaveAttribute('data-verse', '2', { timeout: 35000 });

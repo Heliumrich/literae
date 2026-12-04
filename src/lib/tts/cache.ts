@@ -29,7 +29,15 @@ export async function readSpeechAsset(url: string, save = false) {
   const cache = await openSpeechCache();
   const cached = await cache?.match(url);
   if (cached) return cached;
-  const response = await fetchAsset(url);
-  if (save && cache) void cache.put(url, response.clone()).catch(() => {});
-  return response;
+  if (!save || !cache) return fetchAsset(url);
+  const fetchAndStore = async () => {
+    const saved = await cache.match(url);
+    if (saved) return saved;
+    const response = await fetchAsset(url);
+    await cache.put(url, response.clone()).catch(() => {});
+    return response;
+  };
+  // Two workers starting together can reuse the same download, including weights.
+  return typeof navigator.locks === 'undefined'
+    ? fetchAndStore() : navigator.locks.request(TTS_CACHE + ':' + url, fetchAndStore);
 }

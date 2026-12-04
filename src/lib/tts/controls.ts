@@ -15,6 +15,8 @@ function readSettings(): SpeechSettings {
     model,
     voice: saved?.voice && Object.hasOwn(voices, saved.voice) ? saved.voice : Object.keys(voices)[0],
     format: saved?.format === 'int4' ? 'int4' : 'int8',
+    workers: saved?.workers === 1 ? 1 : 2,
+    wasmThreads: globalThis.crossOriginIsolated && (saved?.wasmThreads === 2 || saved?.wasmThreads === 4) ? saved.wasmThreads : 1,
     speed: typeof saved?.speed === 'number' && SPEEDS.includes(saved.speed) ? saved.speed : DEFAULT_SPEED,
   };
 }
@@ -41,7 +43,10 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
           <label>Format <select data-speech="format"><option value="int8">INT8</option><option value="int4">INT4</option></select></label>
           <label>Voix <select data-speech="voice"></select></label>
           <label>Vitesse <select data-speech="speed"></select></label>
+          <label>Workers <select data-speech="workers"><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Threads WASM par worker <select data-speech="threads"><option value="1">1</option><option value="2">2</option><option value="4">4</option></select></label>
         </div>
+        <p class="speech-status" data-speech="isolation" hidden>Plusieurs threads WASM nécessitent une page isolée (COOP/COEP).</p>
         <div class="speech-actions">
           <button type="button" data-speech="start"></button>
           <button type="button" data-speech="pause" hidden>Pause</button>
@@ -58,6 +63,12 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   const format = find<HTMLSelectElement>('format');
   const voice = find<HTMLSelectElement>('voice');
   const speed = find<HTMLSelectElement>('speed');
+  const workers = find<HTMLSelectElement>('workers');
+  const threads = find<HTMLSelectElement>('threads');
+  function updateThreadAvailability() {
+    threads.disabled = downloading || !globalThis.crossOriginIsolated;
+    find('isolation').hidden = globalThis.crossOriginIsolated;
+  }
   const start = find<HTMLButtonElement>('start');
   const pause = find<HTMLButtonElement>('pause');
   const stop = find<HTMLButtonElement>('stop');
@@ -107,6 +118,9 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     voice.replaceChildren(...Object.entries(SPEECH_MODELS[settings.model].voices).map(([key, label]) => new Option(label, key)));
     voice.value = settings.voice;
     speed.value = String(settings.speed);
+    workers.value = String(settings.workers);
+    threads.value = String(settings.wasmThreads);
+    updateThreadAvailability();
   }
 
   async function refreshOffline() {
@@ -117,10 +131,10 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     download.textContent = ready ? 'Disponible hors ligne' : 'Télécharger pour le mode hors ligne';
   }
 
-  for (const input of [model, format, voice, speed]) input.addEventListener('change', () => {
-    if (settings.model !== model.value || settings.format !== format.value) player.dispose();
+  for (const input of [model, format, voice, speed, workers, threads]) input.addEventListener('change', () => {
+    if (settings.model !== model.value || settings.format !== format.value || settings.workers !== Number(workers.value) || settings.wasmThreads !== Number(threads.value)) player.dispose();
     else player.stop();
-    settings = { model: model.value as SpeechModel, format: format.value as SpeechFormat, voice: voice.value, speed: Number(speed.value) };
+    settings = { model: model.value as SpeechModel, format: format.value as SpeechFormat, voice: voice.value, speed: Number(speed.value), workers: Number(workers.value) as SpeechSettings['workers'], wasmThreads: Number(threads.value) as SpeechSettings['wasmThreads'] };
     if (!Object.hasOwn(SPEECH_MODELS[settings.model].voices, settings.voice)) settings.voice = Object.keys(SPEECH_MODELS[settings.model].voices)[0];
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {}
     storageText = '';
@@ -145,7 +159,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   stop.addEventListener('click', () => player.stop(), { signal });
   download.addEventListener('click', async () => {
     downloading = true;
-    for (const input of [model, format, voice, speed, download]) input.disabled = true;
+    for (const input of [model, format, voice, speed, workers, download]) input.disabled = true;
+    updateThreadAvailability();
     storageText = 'Téléchargement du modèle et du moteur…';
     refreshStatus();
     try {
@@ -157,7 +172,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
       console.error(error);
     } finally {
       downloading = false;
-      for (const input of [model, format, voice, speed, download]) input.disabled = false;
+      for (const input of [model, format, voice, speed, workers, download]) input.disabled = false;
+      updateThreadAvailability();
       refreshStatus();
       void refreshOffline();
     }

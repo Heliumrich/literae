@@ -17,3 +17,47 @@ test('une phrase très longue reste entière à travers les segments bornés', (
   const word = 'a'.repeat(601);
   assert.equal([...splitSpeech(word)].join(''), word);
 });
+
+test('le tampon lance deux synthèses dès le départ et garde l’ordre du texte', async () => {
+  const { prefetchSpeech } = await import('../../src/lib/tts/prefetch.ts');
+  const controller = new AbortController();
+  const pending = [];
+  const queue = prefetchSpeech(['premier', 'second', 'troisième'].values(), 2, controller.signal,
+    (text, slot, first) => new Promise(resolve => pending.push({ text, slot, first, resolve })));
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  await flush();
+  assert.deepEqual(pending.map(({ text, slot, first }) => [text, slot, first]), [
+    ['premier', 0, true], ['second', 1, false],
+  ]);
+  pending[1].resolve('audio 2');
+  await flush();
+  assert.equal(queue.ready, false);
+  assert.equal(pending[2].text, 'troisième');
+  pending[0].resolve('audio 1');
+  assert.equal(await queue.take(), 'audio 1');
+  assert.equal(await queue.take(), 'audio 2');
+  pending[2].resolve('audio 3');
+  assert.equal(await queue.take(), 'audio 3');
+});
+
+test('le second worker se remet en route quand la réserve redescend à cinq morceaux', async () => {
+  const { prefetchSpeech } = await import('../../src/lib/tts/prefetch.ts');
+  const waiting = [];
+  const queue = prefetchSpeech(Array.from({ length: 20 }, (_, index) => index).values(), 2, new AbortController().signal,
+    (value, slot) => new Promise(resolve => waiting.push({ slot, resolve: () => resolve(value) })));
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  for (let i = 0; i < 10; i++) {
+    await flush();
+    waiting[i].resolve();
+  }
+  await flush();
+  assert.equal(waiting.length, 10);
+  assert.equal(await queue.take(), 0);
+  await flush();
+  assert.equal(waiting.length, 11);
+  assert.equal(waiting[10].slot, 0);
+  for (let i = 1; i < 5; i++) assert.equal(await queue.take(), i);
+  await flush();
+  assert.equal(waiting.length, 12);
+  assert.equal(waiting[11].slot, 1);
+});

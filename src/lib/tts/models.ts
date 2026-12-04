@@ -21,7 +21,7 @@ export const SPEECH_MODELS = {
 export const SAMPLE_RATE = 24000;
 export type SpeechModel = keyof typeof SPEECH_MODELS;
 export type SpeechFormat = 'int8' | 'int4';
-export type SpeechSettings = { model: SpeechModel; voice: string; format: SpeechFormat; speed: number };
+export type SpeechSettings = { model: SpeechModel; voice: string; format: SpeechFormat; speed: number; workers: 1 | 2; wasmThreads: 1 | 2 | 4 };
 
 export function modelUrls({ model, format }: SpeechSettings) {
   const root = `https://huggingface.co/KittenML/kitten-tts-2-${model}/resolve/${SPEECH_MODELS[model].revision}/`;
