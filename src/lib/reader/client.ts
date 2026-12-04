@@ -190,7 +190,7 @@ async function initReader(root: HTMLElement) {
             await followSpeech(session, part, true);
             if (listening !== session) return;
           }
-          yield { text, onStart: () => {
+          yield { text, position: { href: section.href, start, end }, onStart: () => {
             if (listening !== session) return;
             const farthest = audioBookmark ? currentBook.spine.get(audioBookmark.href)?.index : undefined;
             if (!audioBookmark || farthest === undefined || section.index > farthest || section.index === farthest && start > audioBookmark.offset) {
@@ -215,7 +215,7 @@ async function initReader(root: HTMLElement) {
     const paragraph = target.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6');
     if (!paragraph) return;
     const first = contentFor(doc).runs.find(run => paragraph.contains(run.node));
-    if (first) listen({ href, offset: first.start });
+    if (first && !speech.replayRecent(href, first.start)) listen({ href, offset: first.start });
   }
 
   async function followSpeech(session: Listening, part: AudioPart, first: boolean) {

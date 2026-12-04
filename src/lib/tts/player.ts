@@ -3,7 +3,12 @@ import { prefetchSpeech } from './prefetch';
 import { SAMPLE_RATE, type SpeechSettings } from './models';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
-export type SpeechChunk = { text: string; marker?: string; onStart?: () => void };
+export type SpeechChunk = {
+  text: string;
+  marker?: string;
+  position?: { href: string; start: number; end: number };
+  onStart?: () => void;
+};
 export type SpeechChunks = Iterable<SpeechChunk> | AsyncIterable<SpeechChunk>;
 export type SpeechState = { phase: 'idle' | 'loading' | 'playing' | 'paused' | 'error'; target?: string; marker?: string; message?: string };
 type Request = Omit<WorkerRequest, 'id'>;
@@ -18,6 +23,7 @@ export class SpeechPlayer {
   private context?: AudioContext;
   private source?: AudioBufferSourceNode;
   private active?: AbortController;
+  private replay?: (href: string, offset: number) => boolean;
   private state: SpeechState = { phase: 'idle' };
 
   constructor(
@@ -86,6 +92,7 @@ export class SpeechPlayer {
   }
 
   stop() {
+    this.replay = undefined;
     this.active?.abort();
     this.active = undefined;
     this.workers.forEach((slot, index) => {
@@ -95,6 +102,10 @@ export class SpeechPlayer {
     this.source = undefined;
     this.set({ phase: 'idle' });
     if (this.context?.state === 'running') void this.context.suspend().catch(() => {});
+  }
+
+  replayRecent(href: string, offset: number) {
+    return this.replay?.(href, offset) ?? false;
   }
 
   dispose() {
@@ -152,20 +163,55 @@ export class SpeechPlayer {
         this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
         return { chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }) };
       }, isReverb ? { max: 6, refillAt: 2 } : undefined);
-      let part = await queue.take();
-      if (signal.aborted) return;
-      if (!part) {
-        this.stop();
-        this.log('Aucun morceau de texte disponible');
-        this.set({ phase: 'error', message: 'Aucun texte à lire à cet endroit.' });
-        return;
-      }
+      type Part = Awaited<ReturnType<typeof queue.take>>;
+      const recent: { chunk: SpeechChunk; buffer: AudioBuffer }[] = [];
+      let pending: Promise<Part> | undefined;
+      let cursor = 0;
+      let seek: number | undefined;
+      let interrupt: (() => void) | undefined;
       let lastEnd = 0;
-      while (part && !signal.aborted) {
+      this.replay = (href, offset) => {
+        const index = recent.findIndex(({ chunk: { position } }) => position?.href === href && offset >= position.start && offset < position.end);
+        if (index < 0) return false;
+        seek = index;
+        if (this.state.phase === 'paused') void context.resume().catch(error => console.error(error));
+        interrupt?.();
+        return true;
+      };
+      while (!signal.aborted) {
+        if (seek !== undefined) {
+          cursor = seek;
+          seek = undefined;
+          lastEnd = 0;
+          this.log('Relecture audio depuis le cache');
+        }
+        if (cursor === recent.length) {
+          if (recent.length && !pending) {
+            stage = 'Préparation du morceau suivant';
+            if (!queue.ready) {
+              this.log('Attente du prochain tampon audio');
+              this.set({ phase: 'loading', target, message: 'Préparation de la suite…' });
+            }
+          }
+          pending ??= queue.take();
+          const interrupted = new Promise<undefined>(resolve => { interrupt = () => resolve(undefined); });
+          const wake = () => interrupt?.();
+          signal.addEventListener('abort', wake, { once: true });
+          const next = await Promise.race([pending, interrupted]).finally(() => {
+            signal.removeEventListener('abort', wake);
+            interrupt = undefined;
+          });
+          if (signal.aborted) return;
+          if (seek !== undefined) continue;
+          pending = undefined;
+          if (!next) break;
+          const buffer = context.createBuffer(1, next.samples.length, SAMPLE_RATE);
+          buffer.getChannelData(0).set(next.samples);
+          recent.push({ chunk: next.chunk, buffer });
+          if (recent.length > (next.chunk.position ? 3 : 1)) { recent.shift(); cursor--; }
+        }
         stage = 'Lecture du tampon audio';
-        const { chunk, samples } = part;
-        const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
-        buffer.getChannelData(0).set(samples);
+        const { chunk, buffer } = recent[cursor];
         const source = this.source = context.createBufferSource();
         source.buffer = buffer;
         const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
@@ -179,6 +225,7 @@ export class SpeechPlayer {
             resolve();
           }
           source.onended = finish;
+          interrupt = () => { source.stop(); finish(); };
           signal.addEventListener('abort', finish, { once: true });
         });
         const start = Math.max(context.currentTime + .01, lastEnd + .12);
@@ -189,16 +236,19 @@ export class SpeechPlayer {
         this.set({ phase: 'playing', target, marker: chunk.marker });
 
         await ended;
+        interrupt = undefined;
         if (signal.aborted) return;
         this.source = undefined;
-        stage = 'Préparation du morceau suivant';
-        if (!queue.ready) {
-          this.log('Attente du prochain tampon audio');
-          this.set({ phase: 'loading', target, message: 'Préparation de la suite…' });
-        }
-        part = await queue.take();
+        cursor++;
       }
-      if (!signal.aborted) { this.log('Lecture terminée'); this.stop(); }
+      if (!signal.aborted) {
+        this.stop();
+        if (recent.length) this.log('Lecture terminée');
+        else {
+          this.log('Aucun morceau de texte disponible');
+          this.set({ phase: 'error', message: 'Aucun texte à lire à cet endroit.' });
+        }
+      }
     } catch (error) {
       if (signal.aborted) return;
       this.stop();

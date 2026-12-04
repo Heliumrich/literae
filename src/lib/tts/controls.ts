@@ -48,7 +48,7 @@ type Options = {
 };
 
 export function mountSpeechControls(root: HTMLElement, options: Options) {
-  if (!speechSupported()) return { engine: 'kitten' as const, play: async () => {}, stop() {}, dispose() {}, setResumeAvailable(_available: boolean) {}, setSelectionMode(_enabled: boolean) {} };
+  if (!speechSupported()) return { engine: 'kitten' as const, play: async () => {}, stop() {}, dispose() {}, replayRecent: (_href: string, _offset: number) => false, setResumeAvailable(_available: boolean) {}, setSelectionMode(_enabled: boolean) {} };
   const player = new SpeechPlayer(render, log);
   const play = (chunks: SpeechChunks, target: string) => player.play(chunks, { ...preferences[engine] }, target);
   const controller = { play, stop: () => player.stop(), dispose: () => player.dispose() };
@@ -344,6 +344,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   refreshControls();
   return {
     ...controller,
+    replayRecent: (href: string, offset: number) => player.replayRecent(href, offset),
     get engine() { return engine; },
     setResumeAvailable(available: boolean) { resumeAvailable = available; refreshControls(); },
     setSelectionMode(value: boolean) {

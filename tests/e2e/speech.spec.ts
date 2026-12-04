@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
 import { closeOfflinePanel, openOfflinePanel } from './comparator-helpers';
+import { TTS_MODEL_SOURCES } from '../../src/lib/tts/model-assets.mjs';
 
 const comparator = '/scriptorium/comparateur';
-const fixtureDirectory = process.env.LITERAE_KITTEN_MODEL_DIR;
 
 test('les commandes audio restent discrètes et les réglages suivent le modèle', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
@@ -57,13 +56,9 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
 });
 
 test('le comparateur synthétise un nouveau verset après réouverture hors ligne', async ({ page, context }) => {
-  test.skip(!fixtureDirectory, 'Fournir les poids Pico INT4, vocab.json et voices_fr.npz dans LITERAE_KITTEN_MODEL_DIR/pico.');
   await context.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
   await context.route('**/*', route => route.continue()); // Disable the HTTP cache.
-  await context.route('https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/**', route => {
-    const filename = new URL(route.request().url()).pathname.split('/').at(-1)!;
-    return route.fulfill({ path: join(fixtureDirectory!, 'pico', filename), headers: { 'Access-Control-Allow-Origin': '*' } });
-  });
+  await context.route('https://huggingface.co/**', route => route.abort());
   await page.goto(comparator);
   await openOfflinePanel(page);
   await page.getByRole('button', { name: 'Télécharger la Bible', exact: true }).click();
@@ -75,7 +70,16 @@ test('le comparateur synthétise un nouveau verset après réouverture hors lign
   await page.getByRole('button', { name: 'Télécharger pour le mode hors ligne' }).click();
   await expect(page.getByRole('button', { name: 'Disponible hors ligne' })).toBeDisabled({ timeout: 60000 });
 
-  await context.unroute('https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/**');
+  const local = '/scriptorium/tts/models/v1/kitten/pico/kitten_tts_2_pico_fr_int4.onnx';
+  // Simulate an earlier offline download for one of the assets.
+  const migrated = await page.evaluate(async ({ local, previous }) => {
+    const cache = await caches.open('literae-tts-v1');
+    const stored = await cache.match(local);
+    if (!stored) return false;
+    await cache.put(previous, stored);
+    return cache.delete(local);
+  }, { local, previous: TTS_MODEL_SOURCES[local] });
+  expect(migrated).toBe(true);
   await context.setOffline(true);
   await page.close();
 

@@ -17,6 +17,7 @@ coverage/
 # Snapshots French-Bibles et cache Git gérés par bible:sync
 /data/french-bibles/
 /data/bible.db
+/data/tts-models/
 
 # Journaux
 *.log

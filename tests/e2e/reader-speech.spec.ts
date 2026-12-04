@@ -51,7 +51,10 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     });
     await context.route('**/speech-worker-reverb-*.js', route => route.fulfill({
       contentType: 'text/javascript',
-      body: 'onmessage = ({ data: { id } }) => postMessage({ id, samples: new Float32Array(9000).fill(.1) });',
+      body: `onmessage = ({ data: { id, text } }) => {
+        if (text.startsWith('Édition A, passage 0')) postMessage({ id, log: 'Synthèse test du passage initial' });
+        postMessage({ id, samples: new Float32Array(18000).fill(.1) });
+      };`,
     }));
     try {
       const page = context.pages()[0];
@@ -85,9 +88,22 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
     await page.getByRole('button', { name: 'Écouter en choisissant un paragraphe' }).tap();
     await expect(paragraph(page)).toHaveCSS('cursor', 'pointer');
+    const workers: string[] = [];
+    page.on('worker', worker => workers.push(worker.url()));
     await paragraph(page).tap();
+    const firstText = /^Édition A, passage 0/;
+    const passage = async () => (await highlightedPassage(page))?.text || '';
+    await expect.poll(passage).toMatch(firstText);
+    await expect.poll(passage).toMatch(/^Édition A, passage [1-9]|^Une lecture/);
+    await paragraph(page).tap();
+    const journal = page.locator('[data-speech="journal"]');
+    await expect(journal).toHaveValue(/Relecture audio depuis le cache/);
+    await expect.poll(passage).toMatch(firstText);
+    await expect.poll(passage).toMatch(/^Édition A, passage [1-9]|^Une lecture/);
+    expect(workers.filter(url => url.includes('speech-worker-reverb-'))).toHaveLength(1);
+    expect((await journal.inputValue()).match(/Synthèse test du passage initial/g)).toHaveLength(1);
     const scroll = page.locator('.epub-container');
-    await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(600);
+    await expect.poll(() => scroll.evaluate(element => element.scrollTop), { timeout: 10000 }).toBeGreaterThan(600);
     await toolbar(page).tap();
     await page.getByRole('button', { name: 'Pause', exact: true }).tap();
     await expect.poll(async () => (await highlightedPassage(page))?.visible).toBe(true);

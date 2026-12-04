@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "astro dev",
     "bible:sync": "node scripts/sync-bible.mjs",
+    "tts:sync": "node scripts/tts-models.mjs",
     "prebuild": "npm run bible:sync",
     "build": "npm run check:static && astro build",
     "check": "npm run check:types && npm run check:static",
