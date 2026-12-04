@@ -5,7 +5,7 @@ import { Verbalizer } from 'verbalis/core';
 import { language } from 'verbalis/fr';
 import { readSpeechAsset, readSpeechBlob } from './cache';
 import { REVERB_CODEC, REVERB_TOKENIZER, reverbVoice, reverbWeights, SAMPLE_RATE, type ReverbSettings } from './models';
-import { splitReverbSpeech } from './text';
+import { splitReverbSpeech, splitSpeech } from './text';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -134,9 +134,9 @@ worker.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     step('Normalisation du texte français · ' + data.text.length + ' caractères');
     const spoken = verbalizer.process(data.text);
     step('Découpage du texte normalisé · ' + spoken.length + ' caractères');
-    const parts = [...splitReverbSpeech(spoken)];
+    const parts = [...(data.shortReverbSegments ? splitSpeech(spoken, true, 160) : splitReverbSpeech(spoken))];
     if (!parts.length) throw new Error('Aucun texte à synthétiser');
-    log('Texte prêt · ' + parts.length + ' segment(s)');
+    log('Texte prêt · ' + parts.length + ' segment(s)' + (data.shortReverbSegments ? ' · plafond 160 caractères' : ''));
     if (current?.format !== settings.format) {
       current?.tts.dispose();
       current = undefined;

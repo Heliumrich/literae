@@ -22,7 +22,7 @@ export function bookCatalogSeo(page: number, order?: BookOrder) {
   };
 }
 
-export type BookEdition = { id: string; label: string; url: string; downloadUrl: string; size: number };
+export type BookEdition = { id: string; label: string; url: string; downloadUrl: string; size: number; previousReaderId?: string };
 export type LibraryBook = {
   id: string; slug: string; title: string; description: string; cover: string | null;
   author: { id: string; name: string; slug: string } | null;

@@ -30,7 +30,9 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
   const longParagraph = 'Il faut poursuivre la lecture avec attention. '.repeat(24);
   files['premier.xhtml'] = strToU8(strFromU8(files['premier.xhtml']).replace('passage 0.',
     'passage 0 (Ps, <em>CXLIV</em>, 3)<a href="#note" role="doc-noteref">[42]</a>.')
-    .replace('<p>Édition A, passage 2.', '<h2>Un titre</h2><p>IV.</p><p>' + longParagraph + '</p><p>Édition A, passage 2.'));
+    .replace('<p>Édition A, passage 1.', '<p data-tts-verse-prefix="42.">42. Édition A, passage 1.')
+    .replace('<p>Édition A, passage 2.', '<h2>Un titre</h2><p>IV.</p><div class="alinea">' + longParagraph
+      + '</div><p><span data-tts-ignore="">43.</span>Édition A, passage 2.'));
   const epub = Buffer.from(zipSync({ ...files, mimetype: [files.mimetype, { level: 0 }] }));
   async function reopen(path: string) {
     const context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), {
@@ -72,8 +74,8 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await context.route('**/speech-worker-reverb-*.js', route => route.fulfill({
       contentType: 'text/javascript',
       body: `onmessage = ({ data: { id, text, joinWithoutPause } }) => {
-        if (!joinWithoutPause) {
-          postMessage({ id, error: 'Une pause interne a été demandée au moteur' });
+        if (!joinWithoutPause || /^(?:42|43)\./.test(text)) {
+          postMessage({ id, error: 'Le texte TTS contient un numéro de verset ou impose une pause interne' });
           return;
         }
         if (text.startsWith('Édition A, passage 0')) {

@@ -171,6 +171,31 @@ test('sur mobile, le panneau audio reste accessible pendant le défilement', asy
 
 test.describe('journal après une erreur Reverb', () => {
   test.use({ serviceWorkers: 'block' });
+  test('relance Reverb avec des segments plus courts après une perte WebGPU', async ({ page, context }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {
+      value: { requestAdapter: async () => ({ info: { isFallbackAdapter: false } }) },
+    }));
+    const workers: string[] = [];
+    await context.route('**/scriptorium/speech-worker-*.js', route => {
+      workers.push(route.request().url());
+      return route.fulfill({ contentType: 'text/javascript', body: `
+        self.onmessage = ({ data: { id, shortReverbSegments } }) => {
+          const result = shortReverbSegments ? { samples: new Float32Array(48000).fill(.1) }
+            : { error: 'Mapping WebGPU buffer failed: Context lost' };
+          self.postMessage({ id, ...result });
+        };` });
+    });
+    await page.goto(comparator + '?ref=Jean%203%3A16');
+    await page.locator('.speech-settings > summary').click();
+    await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
+    await page.getByRole('button', { name: 'Activer l’écoute' }).click();
+    await page.locator('.verse-speech').first().click();
+    await expect(page.locator('[data-speech=status]')).toHaveText('Lecture en cours.');
+    expect(workers).toHaveLength(2);
+    expect(workers.every(url => url.includes('speech-worker-reverb-'))).toBe(true);
+    await expect(page.locator('[data-speech=journal]')).toHaveValue(/Reprise de Reverb après perte du GPU/);
+  });
+
   for (const chapter of [false, true]) {
     test(chapter ? 'diagnostique l’arrêt de Jean 3 au deuxième verset' : 'diagnostique l’échec de Jean 3:16 sans changer de moteur', async ({ page, context }) => {
       await page.addInitScript(() => {

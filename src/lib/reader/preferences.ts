@@ -1,3 +1,6 @@
+export const speechBlockSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dt, dd, div, section';
+const speechHoverSelector = `:is(${speechBlockSelector}):not(:has(${speechBlockSelector}))`;
+
 export const READER_FONTS = {
   site: { label: 'Police du site', family: '"Literae Serif", Georgia, serif' },
   literata: { label: 'Literata', family: '"Literae Literata", Georgia, serif' },
@@ -67,9 +70,9 @@ export function readerCss(settings: ReaderSettings, dark: boolean, origin: strin
     ::selection { background: ${palette.link}; color: ${palette.bg}; }
     ::highlight(literae-speaking) { background-color: color-mix(in srgb, ${palette.link} 15%, ${palette.bg}); }
     html body .literae-speaking { background-color: color-mix(in srgb, ${palette.link} 15%, ${palette.bg}) !important; }
-    html[data-speech-seek] :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) { cursor: pointer; }
+    html[data-speech-seek] ${speechHoverSelector} { cursor: pointer; }
     @media (hover: hover) {
-      html[data-speech-seek] body :is(p, li, blockquote, h1, h2, h3, h4, h5, h6):hover {
+      html[data-speech-seek] body ${speechHoverSelector}:hover {
         background-color: color-mix(in srgb, ${palette.link} 8%, ${palette.bg}) !important;
       }
     }

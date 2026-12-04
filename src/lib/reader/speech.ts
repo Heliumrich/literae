@@ -1,9 +1,9 @@
 import { splitReverbSpeech, splitSpeech } from '../tts/text';
 import type { NoteBibleContext } from './bible-references';
 import { inlineBibleReferences } from './inline-bible';
+import { speechBlockSelector } from './preferences';
 
 const excluded = 'nav, aside, script, style, svg, audio, video, [hidden], [aria-hidden="true"], [role="doc-footnote"], [role="doc-endnote"], [role="doc-noteref"], a[href*="literae-notes/"], .literae-cover, [epub\\:type~="noteref"], [epub\\:type~="footnote"], [epub\\:type~="endnotes"]';
-const blockSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dt, dd, div, section';
 const highlightName = 'literae-speaking';
 
 export type SpeechPosition = { href: string; offset: number };
@@ -37,12 +37,15 @@ export function readerSpeechContent(doc: Document, context: NoteBibleContext) {
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const element = node.parentElement;
     if (!element || element.closest(excluded)) continue;
-    const current = element.closest(blockSelector) || doc.body;
+    const current = element.closest(speechBlockSelector) || doc.body;
+    const silentElement = element.closest('[data-tts-ignore], .verse-number');
     for (const match of node.data.matchAll(/[^\s\u00ad]+|\s+/gu)) {
       if (/^\s/u.test(match[0])) { space = true; continue; }
       if (text && (space || current !== block)) text += ' ';
       const start = text.length;
       let word = match[0].replaceAll('ſ', 's');
+      const prefix = current !== block && current.getAttribute('data-tts-verse-prefix');
+      if (silentElement || prefix === word) word = ' '.repeat(word.length);
       const origin = origins.get(node);
       if (origin !== undefined) {
         const source = origin + match.index;

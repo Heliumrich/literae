@@ -160,11 +160,20 @@ export class SpeechPlayer {
       this.log('Sortie audio prête · ' + context.state);
       stage = 'Préparation du premier morceau';
       const isReverb = settings.engine === 'reverb';
+      let shortReverbSegments = false;
       const queue = prefetchSpeech(iterator, isReverb ? 1 : settings.workers, signal, async (chunk, slot, keepStart) => {
         this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
-        return { chunk, samples: await this.request(slot, {
-          kind: 'speak', settings, text: chunk.text, keepStart, joinWithoutPause: chunk.pauseBefore !== undefined,
-        }) };
+        const request = { kind: 'speak', settings, text: chunk.text, keepStart, joinWithoutPause: chunk.pauseBefore !== undefined } as const;
+        try {
+          return { chunk, samples: await this.request(slot, { ...request, shortReverbSegments }) };
+        } catch (error) {
+          if (!isReverb || signal.aborted || shortReverbSegments
+            || !/device (?:is )?lost|context lost|périphérique webgpu perdu/i.test(String(error))) throw error;
+          shortReverbSegments = true;
+          this.log('Reprise de Reverb après perte du GPU · segments de 160 caractères au plus');
+          this.resetWorker(slot, new Error('Périphérique WebGPU perdu'));
+          return { chunk, samples: await this.request(slot, { ...request, shortReverbSegments }) };
+        }
       }, isReverb ? { max: 6, refillAt: 2 } : undefined);
       type Part = Awaited<ReturnType<typeof queue.take>>;
       const recent: { chunk: SpeechChunk; buffer: AudioBuffer }[] = [];

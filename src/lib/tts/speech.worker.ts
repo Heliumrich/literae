@@ -1,7 +1,7 @@
 import { loadKitten } from './kitten';
 import type { SpeechSettings } from './models';
 
-export type WorkerRequest = { id: number; settings: SpeechSettings; kind: 'speak'; text: string; keepStart: boolean; joinWithoutPause?: boolean };
+export type WorkerRequest = { id: number; settings: SpeechSettings; kind: 'speak'; text: string; keepStart: boolean; joinWithoutPause?: boolean; shortReverbSegments?: boolean };
 export type WorkerReply = { id: number } & ({ samples: Float32Array } | { error: string } | { log: string });
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;

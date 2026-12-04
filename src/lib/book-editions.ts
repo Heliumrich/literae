@@ -10,6 +10,7 @@ export type EditionFile = {
   metadata?: {
     literae_reader_file_id?: string;
     literae_download_file_id?: string;
+    literae_previous_reader_file_id?: string;
   } | null;
 };
 export type EditionLink = {
@@ -77,6 +78,7 @@ export function bookEditions(
         `${title} : les traductions à la position ${index + 1} ne correspondent pas. Vérifiez l’ordre des deux relations de fichiers.`,
       );
     }
+    const previousReaderId = file.metadata?.literae_previous_reader_file_id;
     return [
       {
         id: file.id,
@@ -84,6 +86,7 @@ export function bookEditions(
         url: assetUrl(file),
         downloadUrl: assetUrl(original),
         size: Number(file.filesize) || 0,
+        ...(previousReaderId && previousReaderId !== file.id ? { previousReaderId } : {}),
       },
     ];
   });

@@ -8,15 +8,16 @@ import type { BookEdition } from '../books';
 import { mountSpeechControls } from '../tts/controls';
 import type { SpeechChunk, SpeechState } from '../tts/player';
 import { highlightSpeech, parseSpeechPosition, readerSpeechContent, readerSpeechChunks, speechPositionKey, type SpeechPosition, type SpeechSpan } from './speech';
-import { PALETTES, SETTINGS_KEY, parseSettings, readerCss } from './preferences';
+import { PALETTES, SETTINGS_KEY, parseSettings, readerCss, speechBlockSelector } from './preferences';
 import { lastEditionKey, legacyProgressForFile, parseProgress, progressKey, type ReadingProgress } from './progress';
 
 type SectionView = { index: number; element: HTMLElement; displayed: boolean; expand(): void; contents?: Contents };
 // EPUB.js exposes these at runtime but omits them from its declaration files.
 type ContinuousRendition = Rendition & { manager: { container: HTMLElement; scrollTo(x: number, y: number, silent?: boolean): void; fill(): Promise<void>; views: { all(): SectionView[] }; q: Rendition['q'] } };
 
-function readLocal(key: string): unknown {
-  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+function readLocal(key: string, previousKey?: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? (previousKey ? localStorage.getItem(previousKey) : null) ?? 'null'); }
+  catch { return null; }
 }
 function writeLocal(key: string, value: unknown): boolean {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
@@ -41,7 +42,8 @@ async function initReader(root: HTMLElement) {
   let notes: EpubNotes | undefined;
   let rendition: ContinuousRendition | undefined;
   let sections: Section[] = [];
-  let selected = editions.find(edition => edition.id === readLocal(editionKey)) || editions[0];
+  const savedEdition = readLocal(editionKey);
+  let selected = editions.find(edition => edition.id === savedEdition || edition.previousReaderId === savedEdition) || editions[0];
   let epoch = 0;
   let controller: AbortController | undefined;
   let openingTask: Promise<void> = Promise.resolve();
@@ -214,9 +216,10 @@ async function initReader(root: HTMLElement) {
       || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target as Element;
     if (!target.closest || target.closest('a, button, input, select, textarea') || doc.getSelection()?.type === 'Range') return;
-    const paragraph = target.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6');
+    const paragraph = target.closest(speechBlockSelector);
     if (!paragraph) return;
-    const first = contentFor(doc, href).runs.find(run => paragraph.contains(run.node));
+    const content = contentFor(doc, href);
+    const first = content.runs.find(run => run.block === paragraph && content.text.slice(run.start, run.end).trim());
     if (first && !speech.replayRecent(href, first.start)) listen({ href, offset: first.start });
   }
 
@@ -405,7 +408,7 @@ async function initReader(root: HTMLElement) {
     viewport.replaceChildren();
     prefetched.clear();
     selected = requested;
-    bookmark = parseProgress(readLocal(progressKey(selected.id)))
+    bookmark = parseProgress(readLocal(progressKey(selected.id), selected.previousReaderId && progressKey(selected.previousReaderId)))
       || legacyProgressForFile(readLocal(`literae-book-progress-v1:${root.dataset.bookId}`), selected.id);
     selectEdition.value = id;
     toc.loading();
@@ -473,7 +476,7 @@ async function initReader(root: HTMLElement) {
       for (const view of active.manager.views.all()) if (view.contents) view.expand();
       await active.manager.fill();
       if (currentEpoch !== epoch) return;
-      audioBookmark = parseSpeechPosition(readLocal(speechPositionKey(selected.id)));
+      audioBookmark = parseSpeechPosition(readLocal(speechPositionKey(selected.id), selected.previousReaderId && speechPositionKey(selected.previousReaderId)));
       if (audioBookmark && !sections.some(section => section.href === audioBookmark?.href)) audioBookmark = null;
       speech.setResumeAvailable(!!audioBookmark);
       canSave = true;
