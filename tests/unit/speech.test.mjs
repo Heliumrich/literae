@@ -74,6 +74,29 @@ test('Reverb privilégie la fin de phrase proche de la cible', () => {
   assert.deepEqual([...splitReverbSpeech(text)], [first, tail]);
 });
 
+test('une fin de phrase passe avant une virgule, même près du plafond', () => {
+  const rest = ' ensuite il continue sans se presser'.repeat(12);
+  for (const [repetitions, max, split] of [
+    [19, 400, text => splitReverbSpeech(text)],
+    [9, 240, text => splitSpeech(text)],
+    [5, 160, text => splitReverbSpeech(text, 160)],
+  ]) {
+    const clause = 'Il ' + 'avance sans bruit '.repeat(repetitions) + 'mais attend,';
+    for (const ending of [' puis revient au jardin.', ' puis revient au jardin ?', ' puis revient au jardin ! »']) {
+      const first = clause + ending;
+      const parts = [...split(first + rest)];
+      assert.equal(parts[0], first);
+      assert.ok(parts.every(part => part.length <= max));
+    }
+  }
+});
+
+test('Reverb se rabat sur la virgule si le prochain point dépasse le plafond', () => {
+  const clause = 'Il ' + 'avance sans bruit '.repeat(20) + 'mais attend,';
+  const text = clause + ' auprès de M. Dupont' + ' dans le jardin'.repeat(12) + '.';
+  assert.equal([...splitReverbSpeech(text)][0], clause);
+});
+
 test('Reverb coupe une longue phrase à la ponctuation secondaire ou entre les mots', () => {
   const clause = 'On ' + 'continue '.repeat(28).trimEnd() + ';';
   const tail = 'en silence '.repeat(24) + 'longtemps.';

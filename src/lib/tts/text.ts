@@ -1,4 +1,3 @@
-const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('fr', { granularity: 'sentence' }) : undefined;
 const MAX_CHARS = 240;
 const MIN_CHARS = 85;
 const REVERB_MIN_CHARS = 100;
@@ -9,15 +8,28 @@ function normalizeSpeechText(text: string) {
   return text.replaceAll('ſ', 's').replaceAll('\u00ad', '').replace(/\s+/gu, ' ').trim();
 }
 
+function sentenceBreaks(text: string, maxChars: number) {
+  const window = text.slice(0, maxChars + 1);
+  const abbreviation = /(?:^|[^\p{L}])(?:[A-Z]|Mmes?|Mlles?|MM|Sr|Ste?s?|S[sS]?|chap|art|cf|vol|pp?|etc)$/u;
+  // Sentence segmentation can miss a full stop followed by a lowercase word
+  // or by a closing guillemet separated by a French space.
+  return [...window.matchAll(/[.!?]+(?: *["'”’»\])]+)*(?= |$)/gu)].flatMap(match => {
+    const end = match.index + match[0].length;
+    if (text[end] !== ' ' || end > maxChars) return [];
+    if (match[0].startsWith('.') && !match[0].startsWith('..') && abbreviation.test(window.slice(Math.max(0, match.index - 12), match.index))) return [];
+    return [end];
+  });
+}
+
 function breakLongSentence(sentence: string, maxChars: number) {
   const pieces: string[] = [];
   while (sentence.length > maxChars) {
     const prefix = sentence.slice(0, maxChars + 1);
-    const softBreak = [...prefix.matchAll(/[,:;]\s/gu)].at(-1);
-    const clauseEnd = softBreak && softBreak.index >= Math.min(MIN_CHARS - 1, Math.floor(maxChars / 2))
-      ? softBreak.index + 1 : 0;
+    const minimum = Math.min(MIN_CHARS, Math.floor(maxChars / 2));
+    const clauseEnd = punctuationBreaks(prefix, /[:;](?= )/gu).findLast(end => end >= minimum);
+    const comma = punctuationBreaks(prefix, /,(?= )/gu).findLast(end => end >= minimum);
     const wordBreak = prefix.lastIndexOf(' ');
-    const boundary = clauseEnd || (wordBreak > 0 ? wordBreak : maxChars);
+    const boundary = clauseEnd ?? comma ?? (wordBreak > 0 ? wordBreak : maxChars);
     pieces.push(sentence.slice(0, boundary).trim());
     sentence = sentence.slice(boundary).trim();
   }
@@ -29,48 +41,49 @@ function breakLongSentence(sentence: string, maxChars: number) {
 export function* splitSpeech(text: string, separateVerses = false, maxChars = MAX_CHARS) {
   text = normalizeSpeechText(text);
   let pending = '';
-  const sentences = segmenter ? Array.from(segmenter.segment(text), item => item.segment)
-    : text.split(/(?<=[.!?…])\s+/u);
-  for (const segment of sentences) {
-    for (const piece of breakLongSentence(segment.trim(), maxChars)) {
+  let start = 0;
+  for (const end of [...sentenceBreaks(text, text.length), text.length]) {
+    for (const piece of breakLongSentence(text.slice(start, end).trim(), maxChars)) {
       if (pending && (pending.length + piece.length + 1 > maxChars || (!separateVerses && pending.length >= MIN_CHARS))) {
         yield pending;
         pending = '';
       }
       pending = pending ? pending + ' ' + piece : piece;
     }
+    start = end;
   }
   if (pending) yield pending;
 }
 
 /** Preserve full sentences where possible and prefer a break near the target. */
-export function* splitReverbSpeech(text: string) {
+export function* splitReverbSpeech(text: string, maxChars = REVERB_MAX_CHARS) {
   let remaining = normalizeSpeechText(text);
-  while (remaining.length > REVERB_MAX_CHARS) {
-    const window = remaining.slice(0, REVERB_MAX_CHARS + 1);
-    const sentences = segmenter
-      ? Array.from(segmenter.segment(window), ({ segment, index }) => ({ segment, index }))
-      : [...window.matchAll(/.*?[.!?]+["'”’»\])]*(?=\s|$)/gu)].map(match => ({ segment: match[0], index: match.index }));
-    const sentenceEnds = sentences
-      .filter(({ segment }) => /[.!?]["'”’»\])]*$/u.test(segment.trimEnd()))
-      .map(({ segment, index }) => index + segment.trimEnd().length)
-      .filter(position => remaining[position] === ' ');
-    const clauseEnds = [...window.matchAll(/[,;:]["'”’»\])]*(?=\s)/gu)].map(match => match.index + match[0].length);
+  while (remaining.length > maxChars) {
+    const window = remaining.slice(0, maxChars + 1);
+    const sentenceEnds = sentenceBreaks(remaining, maxChars);
+    const clauseEnds = punctuationBreaks(window, /[;:]["'”’»\])]*(?= )/gu);
+    const commaEnds = punctuationBreaks(window, /,["'”’»\])]*(?= )/gu);
     const wordEnds = [...window.matchAll(/ /gu)].map(match => match.index);
-    const boundary = closestReverbBreak(sentenceEnds)
-      ?? closestReverbBreak(clauseEnds)
-      ?? closestReverbBreak(wordEnds)
-      ?? REVERB_MAX_CHARS;
+    const boundary = closestReverbBreak(sentenceEnds, maxChars)
+      ?? closestReverbBreak(clauseEnds, maxChars)
+      ?? closestReverbBreak(commaEnds, maxChars)
+      ?? closestReverbBreak(wordEnds, maxChars)
+      ?? maxChars;
     yield remaining.slice(0, boundary).trimEnd();
     remaining = remaining.slice(boundary).trimStart();
   }
   if (remaining) yield remaining;
 }
 
-function closestReverbBreak(positions: number[]) {
+function punctuationBreaks(text: string, pattern: RegExp) {
+  return [...text.matchAll(pattern)].map(match => match.index + match[0].length);
+}
+
+function closestReverbBreak(positions: number[], maxChars: number) {
+  const target = Math.min(REVERB_TARGET_CHARS, maxChars);
   return positions.reduce<number | undefined>((closest, position) => {
-    if (position < REVERB_MIN_CHARS || position > REVERB_MAX_CHARS) return closest;
-    if (closest === undefined || Math.abs(position - REVERB_TARGET_CHARS) < Math.abs(closest - REVERB_TARGET_CHARS)) return position;
+    if (position < REVERB_MIN_CHARS || position > maxChars) return closest;
+    if (closest === undefined || Math.abs(position - target) < Math.abs(closest - target)) return position;
     return closest;
   }, undefined);
 }
