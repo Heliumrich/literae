@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { orderArtworks } from '../../src/lib/artworks';
 import type { CatalogItem } from '../../src/lib/catalog-client';
-import { PAGE_SIZE } from '../../src/lib/catalog';
+import { matchesQuery, PAGE_SIZE } from '../../src/lib/catalog';
 
 const LOCAL = 'http://127.0.0.1:4322';
 const IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800"><rect width="640" height="800" fill="#807151"/></svg>';
@@ -40,7 +40,7 @@ test('recherche, étiquettes et combinaison sont conservées en changeant de tri
   const candidate = items.find(item => item.tags.length && item.artist)!;
   const tag = candidate.tags[0];
   const query = candidate.artist!;
-  const filtered = items.filter((item: any) => item.tags.includes(tag) && item.artist === query);
+  const filtered = items.filter(item => item.tags.includes(tag) && matchesQuery(item.haystack, query));
   const params = new URLSearchParams({ q: query, tags: tag, mode: 'or', p: '2' });
   await page.goto('/oeuvres/selection?' + params);
   await expect(page.locator('html')).not.toHaveAttribute('data-art-catalog-pending');
@@ -88,7 +88,7 @@ test('la barre de recherche, le tri et le filtre restent utilisables jusqu’à 
 test('33 pages tiennent dans une pagination compacte avec accès direct', async ({ page }) => {
   const items = Array.from({ length: PAGE_SIZE * 33 }, (_, i) => ({
     slug: `test-${i}`, href: `/oeuvres/test-${i}`, title: `Essai ${i}`,
-    sort: i, thumb: null, tags: [], haystack: `essai ${i}`,
+    sort: i, thumb: null, tags: [], haystack: `essai ${i}${i < PAGE_SIZE * 3 ? ' petite serie' : ''}`,
   }));
   await page.route('**/oeuvres.json', route => route.fulfill({ json: { items } }));
   await page.goto('/oeuvres/selection?q=essai&p=5');
@@ -114,6 +114,12 @@ test('33 pages tiennent dans une pagination compacte avec accès direct', async 
   await expect(page.locator('#catalog-grid')).toBeFocused();
   await pager.getByRole('button', { name: 'Page 1', exact: true }).click();
   await expect(numbers).toHaveText('123…33');
+  await page.locator('#catalog-search').fill('petite serie');
+  await expect(numbers).toHaveText('123');
+  await expect(jump).toHaveCount(0);
+  await page.locator('#catalog-search').fill('Essai');
+  await expect(numbers).toHaveText('123…33');
+  await expect(jump).toBeVisible();
   await page.locator('#catalog-search').fill('Essai 1320');
   await expect(pager).toBeEmpty();
 });

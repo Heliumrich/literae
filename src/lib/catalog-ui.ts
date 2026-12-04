@@ -92,6 +92,7 @@ export function pagerHtml(pages: number, page: number, href?: (page: number) => 
   const start = pages <= 7 ? 2 : Math.max(2, page - 2);
   const end = pages <= 7 ? pages - 1 : Math.min(pages - 1, page + 2);
   const numbers = [1, ...Array.from({ length: end - start + 1 }, (_, i) => start + i), pages];
+  const hasGap = numbers.length < pages;
   const links = numbers.map((n, index) => {
     const current = n === page;
     const gap = index > 0 && numbers[index - 1] + 1 < n
@@ -102,11 +103,11 @@ export function pagerHtml(pages: number, page: number, href?: (page: number) => 
       : `<button type="button" data-page="${n}" ${attrs}>${n}</button>`;
     return gap + control;
   }).join("");
-  return `<div class="catalog-page-links">${links}</div>
-    <form class="catalog-page-jump"${showJump ? "" : " hidden"}>
+  const jump = hasGap ? `<form class="catalog-page-jump"${showJump ? "" : " hidden"}>
       <label>Aller à la page <input type="number" name="page" inputmode="numeric" min="1" max="${pages}" step="1" required></label>
       <button type="submit">Aller</button>
-    </form>`;
+    </form>` : "";
+  return `<div class="catalog-page-links">${links}</div>${jump}`;
 }
 
 export function renderPager(pager: HTMLElement | null, pages: number, page: number, href?: (page: number) => string) {

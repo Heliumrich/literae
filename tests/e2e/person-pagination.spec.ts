@@ -61,8 +61,14 @@ test('dernière page et petites collections ont le bon nombre de cartes', async 
   test.skip(!count, 'Aucune pyramide de Doré dans ce build.');
   const last = Math.ceil(count / 20);
   if (last > 1) {
-    await section.getByRole('spinbutton', { name: 'Aller à la page' }).fill(String(last));
-    await section.getByRole('button', { name: 'Aller', exact: true }).click();
+    const jump = section.getByRole('spinbutton', { name: 'Aller à la page' });
+    if (last > 7) {
+      await jump.fill(String(last));
+      await section.getByRole('button', { name: 'Aller', exact: true }).click();
+    } else {
+      await expect(jump).toHaveCount(0);
+      await section.getByRole('link', { name: `Page ${last}`, exact: true }).click();
+    }
     await expect(page).toHaveURL(new RegExp(`${PERSON}/page/${last}#created-collection$`));
   }
   await expect(section.locator('.artwork-card')).toHaveCount(count - (last - 1) * 20);
