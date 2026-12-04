@@ -89,9 +89,7 @@ async function loadVoice(key: ReverbSettings['voice'], step: (label: string) => 
   return voice;
 }
 
-const GAP_SAMPLES = Math.round(SAMPLE_RATE * .12);
-
-async function synthesize(tts: TextToSpeech, gpu: GPUDevice, parts: string[], voice: Voice, step: (label: string) => void) {
+async function synthesize(tts: TextToSpeech, gpu: GPUDevice, parts: string[], voice: Voice, gapSamples: number, step: (label: string) => void) {
   const clips: Float32Array[] = [];
   for (const [index, part] of parts.entries()) {
     step('Synthèse Reverb · segment ' + (index + 1) + '/' + parts.length + ' · ' + part.length + ' caractères');
@@ -114,11 +112,11 @@ async function synthesize(tts: TextToSpeech, gpu: GPUDevice, parts: string[], vo
   }
   if (clips.length === 1) return clips[0];
   step('Assemblage des segments audio');
-  const joined = new Float32Array(clips.reduce((size, clip) => size + clip.length, (clips.length - 1) * GAP_SAMPLES));
+  const joined = new Float32Array(clips.reduce((size, clip) => size + clip.length, (clips.length - 1) * gapSamples));
   let offset = 0;
   for (const clip of clips) {
     joined.set(clip, offset);
-    offset += clip.length + GAP_SAMPLES;
+    offset += clip.length + gapSamples;
   }
   return joined;
 }
@@ -151,7 +149,8 @@ worker.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     const voice = await loadVoice(settings.voice, step);
     step('Préparation de la synthèse Reverb');
     if (!device || !current) throw new Error('Périphérique WebGPU perdu');
-    const samples = await synthesize(current.tts, device, parts, voice, step);
+    const gapSamples = data.joinWithoutPause ? 0 : Math.round(SAMPLE_RATE * .12);
+    const samples = await synthesize(current.tts, device, parts, voice, gapSamples, step);
     worker.postMessage({ id: data.id, samples } satisfies WorkerReply, [samples.buffer]);
   } catch (error) {
     worker.postMessage({

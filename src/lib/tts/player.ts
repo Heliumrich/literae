@@ -6,6 +6,7 @@ import type { WorkerReply, WorkerRequest } from './speech.worker';
 export type SpeechChunk = {
   text: string;
   marker?: string;
+  pauseBefore?: number;
   position?: { href: string; start: number; end: number };
   onStart?: () => void;
 };
@@ -161,7 +162,9 @@ export class SpeechPlayer {
       const isReverb = settings.engine === 'reverb';
       const queue = prefetchSpeech(iterator, isReverb ? 1 : settings.workers, signal, async (chunk, slot, keepStart) => {
         this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
-        return { chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }) };
+        return { chunk, samples: await this.request(slot, {
+          kind: 'speak', settings, text: chunk.text, keepStart, joinWithoutPause: chunk.pauseBefore !== undefined,
+        }) };
       }, isReverb ? { max: 6, refillAt: 2 } : undefined);
       type Part = Awaited<ReturnType<typeof queue.take>>;
       const recent: { chunk: SpeechChunk; buffer: AudioBuffer }[] = [];
@@ -217,23 +220,44 @@ export class SpeechPlayer {
         const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
         source.playbackRate.value = rate;
         source.connect(context.destination);
+        const start = chunk.pauseBefore === undefined
+          ? Math.max(context.currentTime + .01, lastEnd + .12)
+          : Math.max(context.currentTime, lastEnd ? lastEnd + chunk.pauseBefore : 0);
+        let announcementTimer = 0;
+        let announced = false;
+        const announce = () => {
+          announced = true;
+          chunk.onStart?.();
+          this.log('Lecture du morceau' + (chunk.marker ? ' · ' + chunk.marker : ''));
+          this.set({ phase: 'playing', target, marker: chunk.marker });
+        };
+        const announceAtStart = () => {
+          window.clearTimeout(announcementTimer);
+          if (announced || context.state !== 'running') return;
+          const remaining = start - context.currentTime;
+          if (remaining > .01) announcementTimer = window.setTimeout(announceAtStart, Math.ceil(remaining * 1000));
+          else announce();
+        };
         const ended = new Promise<void>(resolve => {
           function finish() {
             signal.removeEventListener('abort', finish);
+            context.removeEventListener('statechange', announceAtStart);
+            window.clearTimeout(announcementTimer);
             source.onended = null;
             source.disconnect();
             resolve();
           }
-          source.onended = finish;
+          source.onended = () => { if (!announced) announce(); finish(); };
           interrupt = () => { source.stop(); finish(); };
           signal.addEventListener('abort', finish, { once: true });
         });
-        const start = Math.max(context.currentTime + .01, lastEnd + .12);
         source.start(start);
         lastEnd = start + buffer.duration / rate;
-        chunk.onStart?.();
-        this.log('Lecture du morceau' + (chunk.marker ? ' · ' + chunk.marker : ''));
-        this.set({ phase: 'playing', target, marker: chunk.marker });
+        if (chunk.pauseBefore === undefined) announce();
+        else {
+          context.addEventListener('statechange', announceAtStart);
+          announceAtStart();
+        }
 
         await ended;
         interrupt = undefined;

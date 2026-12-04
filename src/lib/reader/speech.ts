@@ -67,18 +67,35 @@ type SpeechContent = ReturnType<typeof readerSpeechContent>;
 
 export function* readerSpeechChunks(content: SpeechContent, offset: number, engine: 'kitten' | 'reverb') {
   const split = engine === 'reverb' ? splitReverbSpeech : splitSpeech;
-  let end = offset;
-  for (const text of split(content.text.slice(offset))) {
-    while (content.text[end] === ' ') end++;
-    const start = end;
-    // The splitter may join adjacent sentences with a space. Keep coordinates
-    // in the EPUB text by counting the conserved non-space characters.
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] === ' ') continue;
+  const { runs } = content;
+  let previousListItem: Element | null = null;
+  for (let first = runIndex(runs, offset); first < runs.length;) {
+    const { block } = runs[first];
+    let after = first + 1;
+    while (after < runs.length && runs[after].block === block) after++;
+    let end = Math.max(offset, runs[first].start);
+    const blockEnd = runs[after - 1].end;
+    const blockText = content.text.slice(runs[first].start, blockEnd).trim();
+    first = after;
+    if (!/[\p{L}\p{N}]/u.test(blockText)) continue;
+    const listItem = block.closest('ol > li');
+    const heading = block.matches('h1, h2, h3, h4, h5, h6, [role="heading"], [epub\\:type~="title"]');
+    const numbered = /^(?:\d{1,4}|[IVXLCDM]{1,8})(?:[.)°–—-](?:\s|$)|$)/u.test(blockText);
+    let pauseBefore = heading || numbered || listItem && listItem !== previousListItem ? .6 : .28;
+    for (const text of split(content.text.slice(end, blockEnd))) {
       while (content.text[end] === ' ') end++;
-      end++;
+      const start = end;
+      // The splitter may insert spaces between sentences. Count only the
+      // conserved characters to keep the chapter's saved offsets intact.
+      for (let i = 0; i < text.length; i++) {
+        if (text[i] === ' ') continue;
+        while (content.text[end] === ' ') end++;
+        end++;
+      }
+      yield { text, start, end, pauseBefore };
+      pauseBefore = 0;
     }
-    yield { text, start, end };
+    previousListItem = listItem;
   }
 }
 

@@ -126,7 +126,7 @@ export async function loadKitten(settings: KittenSettings) {
   let rows: Float32Array;
   return {
     release: () => session.release(),
-    async speak(text: string, { voice, speed }: KittenSettings, keepStart: boolean) {
+    async speak(text: string, { voice, speed }: KittenSettings, keepStart: boolean, joinWithoutPause = false) {
       if (voiceKey !== voice) {
         rows = styleRows(voices[voice + '.npy']);
         voiceKey = voice;
@@ -143,7 +143,7 @@ export async function loadKitten(settings: KittenSettings) {
         try {
           output = await session.run(input);
           const samples = trimAudio(output.waveform.data as Float32Array, output.durations.data as BigInt64Array, keepStart);
-          if (audio.length) audio.push(new Float32Array(.15 * SAMPLE_RATE));
+          if (audio.length && !joinWithoutPause) audio.push(new Float32Array(.15 * SAMPLE_RATE));
           audio.push(samples);
           keepStart = false;
         } finally {

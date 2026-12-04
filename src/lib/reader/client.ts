@@ -185,14 +185,14 @@ async function initReader(root: HTMLElement) {
         if (!doc) continue;
         const content = contentFor(doc, section.href);
         const offset = saved.href === section.href && saved.offset < content.text.length ? saved.offset : 0;
-        for (const { text, start, end } of readerSpeechChunks(content, offset, engine)) {
+        for (const { text, start, end, pauseBefore } of readerSpeechChunks(content, offset, engine)) {
           const part = { section, start, end };
           if (!session.part) {
             session.part = part;
             await followSpeech(session, part, true);
             if (listening !== session) return;
           }
-          yield { text, position: { href: section.href, start, end }, onStart: () => {
+          yield { text, pauseBefore, position: { href: section.href, start, end }, onStart: () => {
             if (listening !== session) return;
             const farthest = audioBookmark ? currentBook.spine.get(audioBookmark.href)?.index : undefined;
             if (!audioBookmark || farthest === undefined || section.index > farthest || section.index === farthest && start > audioBookmark.offset) {

@@ -27,8 +27,10 @@ async function highlightedPassage(page: Page) {
 
 test('la lecture audio suit le texte et les deux signets survivent au redémarrage et au changement de slug', async ({ baseURL }, testInfo) => {
   const files = unzipSync(await readFile('tests/fixtures/reader-a.epub'));
+  const longParagraph = 'Il faut poursuivre la lecture avec attention. '.repeat(24);
   files['premier.xhtml'] = strToU8(strFromU8(files['premier.xhtml']).replace('passage 0.',
-    'passage 0 (Ps, <em>CXLIV</em>, 3)<a href="#note" role="doc-noteref">[42]</a>.'));
+    'passage 0 (Ps, <em>CXLIV</em>, 3)<a href="#note" role="doc-noteref">[42]</a>.')
+    .replace('<p>Édition A, passage 2.', '<h2>Un titre</h2><p>IV.</p><p>' + longParagraph + '</p><p>Édition A, passage 2.'));
   const epub = Buffer.from(zipSync({ ...files, mimetype: [files.mimetype, { level: 0 }] }));
   async function reopen(path: string) {
     const context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), {
@@ -41,6 +43,18 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
       Object.defineProperty(navigator, 'gpu', { value: {
         requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
       } });
+      let lastEnd: number | undefined;
+      let previous = 0;
+      const audioGaps: { gap: number; sample: number; previous: number }[] = [];
+      Object.assign(window, { audioGaps });
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when = 0, offset?: number, duration?: number) {
+        const sample = Math.round((this.buffer?.getChannelData(0)[0] ?? 0) * 10);
+        if (lastEnd !== undefined) audioGaps.push({ gap: when - lastEnd, sample, previous });
+        previous = sample;
+        lastEnd = when + (this.buffer?.duration ?? 0) / this.playbackRate.value;
+        start.call(this, when, offset, duration);
+      };
     });
     await context.route('**/*', route => route.request().url().startsWith(baseURL + '/')
       ? route.continue() : route.abort());
@@ -57,7 +71,11 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     });
     await context.route('**/speech-worker-reverb-*.js', route => route.fulfill({
       contentType: 'text/javascript',
-      body: `onmessage = ({ data: { id, text } }) => {
+      body: `onmessage = ({ data: { id, text, joinWithoutPause } }) => {
+        if (!joinWithoutPause) {
+          postMessage({ id, error: 'Une pause interne a été demandée au moteur' });
+          return;
+        }
         if (text.startsWith('Édition A, passage 0')) {
           if (/CXLIV|\\[42\\]|[()]/.test(text)) {
             postMessage({ id, error: 'Un renvoi a été envoyé à la synthèse' });
@@ -65,7 +83,8 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
           }
           postMessage({ id, log: 'Synthèse test du passage initial' });
         }
-        postMessage({ id, samples: new Float32Array(18000).fill(.1) });
+        const sample = text === 'Un titre' ? .2 : text === 'IV.' ? .3 : text.startsWith('Il faut poursuivre') ? .4 : .1;
+        postMessage({ id, samples: new Float32Array(18000).fill(sample) });
       };`,
     }));
     try {
@@ -115,6 +134,16 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await expect.poll(passage).toMatch(/^Édition A, passage [1-9]|^Une lecture/);
     expect(workers.filter(url => url.includes('speech-worker-reverb-'))).toHaveLength(1);
     expect((await journal.inputValue()).match(/Synthèse test du passage initial/g)).toHaveLength(1);
+    const gaps = () => page.evaluate(() => (window as Window & { audioGaps?: { gap: number; sample: number; previous: number }[] }).audioGaps ?? []);
+    await expect.poll(async () => {
+      const intervals = await gaps();
+      return {
+        paragraph: intervals.some(({ gap, sample }) => sample === 1 && Math.abs(gap - .28) < .04),
+        heading: intervals.some(({ gap, sample }) => sample === 2 && Math.abs(gap - .6) < .04),
+        numbering: intervals.some(({ gap, sample }) => sample === 3 && Math.abs(gap - .6) < .04),
+        continuation: intervals.some(({ gap, sample, previous }) => sample === 4 && previous === 4 && gap >= -.001 && gap < .08),
+      };
+    }, { timeout: 12000 }).toEqual({ paragraph: true, heading: true, numbering: true, continuation: true });
     const scroll = page.locator('.epub-container');
     await expect.poll(() => scroll.evaluate(element => element.scrollTop), { timeout: 10000 }).toBeGreaterThan(600);
     await toolbar(page).tap();

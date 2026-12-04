@@ -1,7 +1,7 @@
 import { loadKitten } from './kitten';
 import type { SpeechSettings } from './models';
 
-export type WorkerRequest = { id: number; settings: SpeechSettings; kind: 'speak'; text: string; keepStart: boolean };
+export type WorkerRequest = { id: number; settings: SpeechSettings; kind: 'speak'; text: string; keepStart: boolean; joinWithoutPause?: boolean };
 export type WorkerReply = { id: number } & ({ samples: Float32Array } | { error: string } | { log: string });
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -22,7 +22,7 @@ worker.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
         log('Modèle KittenTTS prêt');
       }
       log('Préparation du texte et synthèse KittenTTS');
-      const samples = await current.engine.speak(data.text, data.settings, data.keepStart);
+      const samples = await current.engine.speak(data.text, data.settings, data.keepStart, data.joinWithoutPause);
       worker.postMessage({ id: data.id, samples } satisfies WorkerReply, [samples.buffer]);
     } catch (error) {
       worker.postMessage({ id: data.id, error: String(error) } satisfies WorkerReply);
