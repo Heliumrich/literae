@@ -31,7 +31,7 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
   files['premier.xhtml'] = strToU8(strFromU8(files['premier.xhtml']).replace('passage 0.',
     'passage 0 (Ps, <em>CXLIV</em>, 3)<a href="#note" role="doc-noteref">[42]</a>.')
     .replace('<p>Édition A, passage 1.', '<p data-tts-verse-prefix="42.">42. Édition A, passage 1.')
-    .replace('<p>Édition A, passage 2.', '<h2>Un titre</h2><p>IV.</p><div class="alinea">' + longParagraph
+    .replace('<p>Édition A, passage 2.', '<h2>JÉSUS-CHRIST ET SON FILS</h2><p>IV.</p><div class="alinea">' + longParagraph
       + '</div><p><span data-tts-ignore="">43.</span>Édition A, passage 2.'));
   const epub = Buffer.from(zipSync({ ...files, mimetype: [files.mimetype, { level: 0 }] }));
   async function reopen(path: string) {
@@ -85,7 +85,7 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
           }
           postMessage({ id, log: 'Synthèse test du passage initial' });
         }
-        const sample = text === 'Un titre' ? .2 : text === 'IV.' ? .3 : text.startsWith('Il faut poursuivre') ? .4 : .1;
+        const sample = text === 'Jésus-Cri et son fisse' ? .2 : text === 'IV.' ? .3 : text.startsWith('Il faut poursuivre') ? .4 : .1;
         postMessage({ id, samples: new Float32Array(18000).fill(sample) });
       };`,
     }));
@@ -121,6 +121,7 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
     await page.getByRole('button', { name: 'Écouter en choisissant un paragraphe' }).tap();
     await expect(paragraph(page)).toHaveCSS('cursor', 'pointer');
+    await expect(page.frameLocator('.epub-container iframe').first().locator('h2').first()).toHaveText('JÉSUS-CHRIST ET SON FILS');
     await expect(page.frameLocator('.epub-container iframe').first().locator('.reader-inline-bible').first()).toBeVisible();
     const workers: string[] = [];
     page.on('worker', worker => workers.push(worker.url()));

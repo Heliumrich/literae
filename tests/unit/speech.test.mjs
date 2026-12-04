@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { splitReverbSpeech, splitSpeech } from '../../src/lib/tts/text.ts';
+import { prepareSpeechInput, splitReverbSpeech, splitSpeech } from '../../src/lib/tts/text.ts';
+
+test('normalise les majuscules et préserve la numérotation des titres', () => {
+  assert.equal(prepareSpeechInput('« CHAPITRE IV. L’ÉTERNITÉ »'), '« Chapitre IV. l’éternité »');
+  assert.equal(prepareSpeechInput('IV.'), 'IV.');
+  assert.equal(prepareSpeechInput('LIVRE CIVIL'), 'Livre civil');
+  assert.equal(prepareSpeechInput('Les Évangiles et la France'), 'Les Évangiles et la France');
+});
+
+test('applique les prononciations françaises demandées aux mots entiers', () => {
+  assert.equal(prepareSpeechInput('JÉSUS-CHRIST ET SON FILS'), 'Jésus-Cri et son fisse');
+  assert.equal(prepareSpeechInput('Jésus‑Christ dit à son fils : « Fils ! » Des fils, un petit-fils et des filsdefer.'),
+    'Jésus-Cri dit à son fisse : « Fisse ! » Des fisse, un petit-fisse et des filsdefer.');
+});
 
 test('la liseuse groupe les courtes phrases et lit le s long comme un s', () => {
   const text = 'Il eſt là ! Le voyez-vous ? Écoutez-le ; il parle à tous ceux qui sont venus sans jamais perdre patience. Il bénit chacun.';

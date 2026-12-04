@@ -8,6 +8,23 @@ function normalizeSpeechText(text: string) {
   return text.replaceAll('ſ', 's').replaceAll('\u00ad', '').replace(/\s+/gu, ' ').trim();
 }
 
+/** Prepare the audio input after splitting so EPUB positions still use the source text. */
+export function prepareSpeechInput(text: string) {
+  const roman = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/u;
+  const standaloneNumber = text.match(/^\s*([IVXLCDM]+)[.!?:]?\s*$/u)?.[1];
+  if (/\p{Lu}/u.test(text) && text === text.toLocaleUpperCase('fr') && !roman.test(standaloneNumber ?? '')) {
+    text = text.toLocaleLowerCase('fr')
+      .replace(/\p{L}/u, letter => letter.toLocaleUpperCase('fr'))
+      // Keep Roman numbering recognizable to the French verbalizer.
+      .replace(/((?<!\p{L})(?:chapitre|livre|partie|tome|section|article|chant|psaume|lettre|acte|scène)\s+)([ivxlcdm]+)(?!\p{L})/giu,
+        (_, label: string, number: string) => label + (roman.test(number.toUpperCase()) ? number.toUpperCase() : number));
+  }
+  return text
+    .replace(/(?<![\p{L}\p{M}\p{N}_])Jésus(?: *[-‐‑–] *| +)Christ(?![\p{L}\p{M}\p{N}_])/giu, 'Jésus-Cri')
+    .replace(/(?<![\p{L}\p{M}\p{N}_])fils(?![\p{L}\p{M}\p{N}_])/giu,
+      word => word[0] === 'F' ? 'Fisse' : 'fisse');
+}
+
 function sentenceBreaks(text: string, maxChars: number) {
   const window = text.slice(0, maxChars + 1);
   const abbreviation = /(?:^|[^\p{L}])(?:[A-Z]|Mmes?|Mlles?|MM|Sr|Ste?s?|S[sS]?|chap|art|cf|vol|pp?|etc)$/u;

@@ -1,6 +1,7 @@
 import { downloadSpeech } from './cache';
 import { prefetchSpeech } from './prefetch';
 import { SAMPLE_RATE, type SpeechSettings } from './models';
+import { prepareSpeechInput } from './text';
 import type { WorkerReply, WorkerRequest } from './speech.worker';
 
 export type SpeechChunk = {
@@ -163,7 +164,7 @@ export class SpeechPlayer {
       let shortReverbSegments = false;
       const queue = prefetchSpeech(iterator, isReverb ? 1 : settings.workers, signal, async (chunk, slot, keepStart) => {
         this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
-        const request = { kind: 'speak', settings, text: chunk.text, keepStart, joinWithoutPause: chunk.pauseBefore !== undefined } as const;
+        const request = { kind: 'speak', settings, text: prepareSpeechInput(chunk.text), keepStart, joinWithoutPause: chunk.pauseBefore !== undefined } as const;
         try {
           return { chunk, samples: await this.request(slot, { ...request, shortReverbSegments }) };
         } catch (error) {
