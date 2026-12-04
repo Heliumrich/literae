@@ -69,3 +69,21 @@ test('les longs versets Reverb sont coupés aux pauses sans perdre de mots', () 
   assert.ok(parts.every(part => part.length <= 85));
   assert.equal(parts.join(' '), text);
 });
+
+test('Reverb attend que la lecture consomme sa réserve de deux morceaux', async () => {
+  const { prefetchSpeech } = await import('../../src/lib/tts/prefetch.ts');
+  const controller = new AbortController();
+  const synthesized = [];
+  const queue = prefetchSpeech([1, 2, 3, 4, 5].values(), 1, controller.signal, async value => {
+    synthesized.push(value);
+    return value;
+  }, 2);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  assert.equal(await queue.take(), 1);
+  await flush();
+  assert.deepEqual(synthesized, [1, 2, 3]);
+  assert.equal(await queue.take(), 2);
+  await flush();
+  assert.deepEqual(synthesized, [1, 2, 3, 4]);
+  controller.abort();
+});

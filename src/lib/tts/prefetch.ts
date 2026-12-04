@@ -8,6 +8,7 @@ export function prefetchSpeech<Text, Audio>(
   workers: number,
   signal: AbortSignal,
   synthesize: (text: Text, slot: number, first: boolean) => Promise<Audio>,
+  maxQueued = HIGH_WATER,
 ) {
   const queue: { promise: Promise<Result<Audio>>; ready: boolean }[] = [];
   const running = new Set<number>();
@@ -50,7 +51,7 @@ export function prefetchSpeech<Text, Audio>(
     const ready = queue.filter(entry => entry.ready).length;
     if (ready >= HIGH_WATER) limit = 1;
     if (ready <= LOW_WATER) limit = workers;
-    for (let slot = 0; slot < limit && queue.length < HIGH_WATER; slot++) {
+    for (let slot = 0; slot < limit && queue.length < maxQueued; slot++) {
       if (!running.has(slot)) enqueue(slot);
     }
   }

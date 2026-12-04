@@ -147,10 +147,12 @@ export class SpeechPlayer {
       if (signal.aborted) return;
       this.log('Sortie audio prête · ' + context.state);
       stage = 'Préparation du premier morceau';
-      const queue = prefetchSpeech(iterator, settings.engine === 'kitten' ? settings.workers : 1, signal, async (chunk, slot, keepStart) => {
+      const isReverb = settings.engine === 'reverb';
+      // Keep a short GPU queue so opening a chapter cannot synthesize far ahead.
+      const queue = prefetchSpeech(iterator, isReverb ? 1 : settings.workers, signal, async (chunk, slot, keepStart) => {
         this.log('Morceau préparé' + (chunk.marker ? ' · ' + chunk.marker : ''));
         return { chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }) };
-      });
+      }, isReverb ? 2 : undefined);
       let part = await queue.take();
       if (signal.aborted) return;
       if (!part) {
