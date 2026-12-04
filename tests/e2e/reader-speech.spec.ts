@@ -1,5 +1,7 @@
 import { chromium, devices, expect, test, type Page } from '@playwright/test';
 import { chooseChapter } from './reader-helpers';
+import { readFile } from 'node:fs/promises';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 const original = '/scriptorium/bibliotheque/kempis-imitation-jesus-christ';
 const renamed = '/scriptorium/bibliotheque/imitation-nouveau-slug';
@@ -24,6 +26,10 @@ async function highlightedPassage(page: Page) {
 }
 
 test('la lecture audio suit le texte et les deux signets survivent au redémarrage et au changement de slug', async ({ baseURL }, testInfo) => {
+  const files = unzipSync(await readFile('tests/fixtures/reader-a.epub'));
+  files['premier.xhtml'] = strToU8(strFromU8(files['premier.xhtml']).replace('passage 0.',
+    'passage 0 (Ps, <em>CXLIV</em>, 3)<a href="#note" role="doc-noteref">[42]</a>.'));
+  const epub = Buffer.from(zipSync({ ...files, mimetype: [files.mimetype, { level: 0 }] }));
   async function reopen(path: string) {
     const context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), {
       ...devices['Pixel 7'],
@@ -41,7 +47,7 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await context.route('https://api.literae.ch/assets/**', async route => {
       if (route.request().resourceType() !== 'fetch') return route.continue();
       await route.fulfill({
-        path: 'tests/fixtures/reader-a.epub',
+        body: epub,
         contentType: 'application/epub+zip',
         headers: { 'Access-Control-Allow-Origin': '*' },
       });
@@ -52,7 +58,13 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await context.route('**/speech-worker-reverb-*.js', route => route.fulfill({
       contentType: 'text/javascript',
       body: `onmessage = ({ data: { id, text } }) => {
-        if (text.startsWith('Édition A, passage 0')) postMessage({ id, log: 'Synthèse test du passage initial' });
+        if (text.startsWith('Édition A, passage 0')) {
+          if (/CXLIV|\\[42\\]|[()]/.test(text)) {
+            postMessage({ id, error: 'Un renvoi a été envoyé à la synthèse' });
+            return;
+          }
+          postMessage({ id, log: 'Synthèse test du passage initial' });
+        }
         postMessage({ id, samples: new Float32Array(18000).fill(.1) });
       };`,
     }));
@@ -88,6 +100,7 @@ test('la lecture audio suit le texte et les deux signets survivent au redémarra
     await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
     await page.getByRole('button', { name: 'Écouter en choisissant un paragraphe' }).tap();
     await expect(paragraph(page)).toHaveCSS('cursor', 'pointer');
+    await expect(page.frameLocator('.epub-container iframe').first().locator('.reader-inline-bible').first()).toBeVisible();
     const workers: string[] = [];
     page.on('worker', worker => workers.push(worker.url()));
     await paragraph(page).tap();

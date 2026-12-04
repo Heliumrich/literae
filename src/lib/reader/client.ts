@@ -1,5 +1,6 @@
 import type { Book, Contents, Location, Rendition } from 'epubjs';
 import { EpubNotes } from './notes';
+import { bibleContextForSource, readerBibleProfile } from './bible-profile';
 import { ReaderToc } from './toc';
 import { modernizeDocument, modernizeText } from './text';
 import type Section from 'epubjs/types/section';
@@ -52,6 +53,7 @@ async function initReader(root: HTMLElement) {
   let storageAvailable = true;
   const prefetched = new Set<number>();
   const speechContent = new WeakMap<Document, ReturnType<typeof readerSpeechContent>>();
+  const bibleProfile = readerBibleProfile(root.dataset.bookId || '');
   type AudioPart = SpeechSpan & { section: Section };
   type Listening = { active: ContinuousRendition; started: boolean; part?: AudioPart };
   let audioBookmark: SpeechPosition | null = null;
@@ -89,10 +91,10 @@ async function initReader(root: HTMLElement) {
     }
   }
 
-  function contentFor(doc: Document) {
+  function contentFor(doc: Document, href: string) {
     let content = speechContent.get(doc);
     if (!content) {
-      content = readerSpeechContent(doc);
+      content = readerSpeechContent(doc, bibleContextForSource(bibleProfile, href));
       speechContent.set(doc, content);
     }
     return content;
@@ -181,7 +183,7 @@ async function initReader(root: HTMLElement) {
         const doc = contents || (await section.load(currentBook.load.bind(currentBook))).ownerDocument;
         if (listening !== session) return;
         if (!doc) continue;
-        const content = contentFor(doc);
+        const content = contentFor(doc, section.href);
         const offset = saved.href === section.href && saved.offset < content.text.length ? saved.offset : 0;
         for (const { text, start, end } of readerSpeechChunks(content, offset, engine)) {
           const part = { section, start, end };
@@ -214,7 +216,7 @@ async function initReader(root: HTMLElement) {
     if (!target.closest || target.closest('a, button, input, select, textarea') || doc.getSelection()?.type === 'Range') return;
     const paragraph = target.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6');
     if (!paragraph) return;
-    const first = contentFor(doc).runs.find(run => paragraph.contains(run.node));
+    const first = contentFor(doc, href).runs.find(run => paragraph.contains(run.node));
     if (first && !speech.replayRecent(href, first.start)) listen({ href, offset: first.start });
   }
 
@@ -231,7 +233,7 @@ async function initReader(root: HTMLElement) {
       const view = findView();
       const doc = view?.contents?.document, frame = view?.element.querySelector('iframe');
       if (!doc || !frame) return;
-      const highlighted = highlightSpeech(contentFor(doc), part);
+      const highlighted = highlightSpeech(contentFor(doc, part.section.href), part);
       if (!highlighted) return;
       clearSpeechHighlight();
       clearHighlight = highlighted.clear;

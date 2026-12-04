@@ -1,4 +1,6 @@
 import { splitReverbSpeech, splitSpeech } from '../tts/text';
+import type { NoteBibleContext } from './bible-references';
+import { inlineBibleReferences } from './inline-bible';
 
 const excluded = 'nav, aside, script, style, svg, audio, video, [hidden], [aria-hidden="true"], [role="doc-footnote"], [role="doc-endnote"], [role="doc-noteref"], a[href*="literae-notes/"], .literae-cover, [epub\\:type~="noteref"], [epub\\:type~="footnote"], [epub\\:type~="endnotes"]';
 const blockSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dt, dd, div, section';
@@ -16,10 +18,19 @@ export type SpeechSpan = { start: number; end: number };
 type TextRun = { node: Text; offset: number; start: number; end: number; block: Element };
 
 /** The same offsets address the detached chapter and its rendered iframe. */
-export function readerSpeechContent(doc: Document) {
+export function readerSpeechContent(doc: Document, context: NoteBibleContext) {
   let text = '';
   const runs: TextRun[] = [];
   if (!doc.body || doc.querySelector('meta[name="calibre:cover"][content="true"], .literae-cover')) return { text, runs };
+  const { map, references } = inlineBibleReferences(doc, context);
+  const origins = new Map(map.nodes.map(({ node, start }) => [node, start]));
+  const silent = references.map(({ start, end }) => {
+    // Suppress the enclosing parentheses of a standalone citation too.
+    const left = map.text.slice(0, start).match(/\([^\S\n]*$/u);
+    const right = map.text.slice(end).match(/^[^\S\n]*\)/u);
+    return left && right ? { start: start - left[0].length, end: end + right[0].length } : { start, end };
+  });
+  let citation = 0;
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   let block: Element | undefined;
   let space = false;
@@ -31,7 +42,19 @@ export function readerSpeechContent(doc: Document) {
       if (/^\s/u.test(match[0])) { space = true; continue; }
       if (text && (space || current !== block)) text += ' ';
       const start = text.length;
-      text += match[0].replaceAll('ſ', 's');
+      let word = match[0].replaceAll('ſ', 's');
+      const origin = origins.get(node);
+      if (origin !== undefined) {
+        const source = origin + match.index;
+        // Keep the original coordinates so existing audio bookmarks still resolve.
+        while (silent[citation]?.end <= source) citation++;
+        for (let i = citation; silent[i]?.start < source + word.length; i++) {
+          const from = Math.max(0, silent[i].start - source);
+          const to = Math.min(word.length, silent[i].end - source);
+          word = word.slice(0, from) + ' '.repeat(to - from) + word.slice(to);
+        }
+      }
+      text += word;
       runs.push({ node, offset: match.index, start, end: text.length, block: current });
       block = current;
       space = false;
