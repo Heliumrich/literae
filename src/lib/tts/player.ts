@@ -28,18 +28,20 @@ export class SpeechPlayer {
 
   private request(index: number, request: Request) {
     if (!this.workers[index]) {
-      const worker = new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
+      const worker = request.settings.engine === 'reverb'
+        ? new Worker(new URL('./speech-worker-reverb.ts', import.meta.url), { type: 'module' })
+        : new Worker(new URL('./speech.worker.ts', import.meta.url), { type: 'module' });
       const slot: WorkerSlot = this.workers[index] = { worker };
       worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
         const call = slot.pending;
         slot.pending = undefined;
         if (data.samples) call?.resolve(data.samples);
-        else call?.reject(new Error(data.error || 'Audio KittenTTS indisponible'));
+        else call?.reject(new Error(data.error || 'Audio indisponible'));
       };
       worker.onerror = event => {
         event.preventDefault();
         if (this.workers[index] !== slot) return;
-        this.resetWorker(index, new Error(event.message || 'Worker KittenTTS indisponible'));
+        this.resetWorker(index, new Error(event.message || 'Moteur audio indisponible'));
       };
     }
     const slot = this.workers[index]!;
@@ -113,10 +115,12 @@ export class SpeechPlayer {
       // Start/resume Web Audio inside the initiating click, before any await.
       const context = this.context ??= new AudioContext();
       const resumed = context.resume();
-      this.set({ phase: 'loading', target, message: 'Préparation de la voix…' });
+      this.set({ phase: 'loading', target, message: settings.engine === 'reverb'
+        ? 'Préparation de Reverb… Le premier chargement peut prendre du temps.'
+        : 'Préparation de la voix…' });
       await resumed;
       if (signal.aborted) return;
-      const queue = prefetchSpeech(iterator, settings.workers, signal, async (chunk, slot, keepStart) => ({
+      const queue = prefetchSpeech(iterator, settings.engine === 'kitten' ? settings.workers : 1, signal, async (chunk, slot, keepStart) => ({
         chunk, samples: await this.request(slot, { kind: 'speak', settings, text: chunk.text, keepStart }),
       }));
       let part = await queue.take();
@@ -133,6 +137,8 @@ export class SpeechPlayer {
         buffer.getChannelData(0).set(samples);
         const source = this.source = context.createBufferSource();
         source.buffer = buffer;
+        const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
+        source.playbackRate.value = rate;
         source.connect(context.destination);
         const ended = new Promise<void>(resolve => {
           function finish() {
@@ -146,7 +152,7 @@ export class SpeechPlayer {
         });
         const start = Math.max(context.currentTime + .01, lastEnd + .12);
         source.start(start);
-        lastEnd = start + buffer.duration;
+        lastEnd = start + buffer.duration / rate;
         chunk.onStart?.();
         this.set({ phase: 'playing', target, marker: chunk.marker });
 
@@ -162,7 +168,9 @@ export class SpeechPlayer {
       this.stop();
       this.set({
         phase: 'error', message: navigator.onLine
-          ? 'La lecture a échoué. Réessayez ou choisissez un modèle plus léger.'
+          ? settings.engine === 'reverb'
+            ? 'Reverb n’a pas pu lire ce passage. Réessayez ou choisissez Rapide (KittenTTS).'
+            : 'La lecture a échoué. Réessayez ou choisissez un modèle plus léger.'
           : 'Connectez-vous pour télécharger ce modèle avant de l’écouter hors ligne.',
       });
       console.error(error);

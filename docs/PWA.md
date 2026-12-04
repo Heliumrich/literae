@@ -64,7 +64,13 @@ Après un changement de code, le build génère un cache de ressources versionn�
 
 ## Lecture audio
 
-Le comparateur et la liseuse exécutent KittenTTS 2 dans des workers sur l’appareil. Par défaut, deux workers commencent la synthèse dès le départ, à raison d’un thread WebAssembly chacun. Une réserve de dix morceaux limite le calcul d’avance. À dix morceaux prêts, un seul worker continue à alimenter la réserve. Le second reprend à cinq morceaux prêts. Le texte et l’audio restent dans le navigateur. Mini INT8 et la voix de Julien sont sélectionnés par défaut. Le modèle, le format, la voix française et la vitesse choisis sont partagés entre les deux pages. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
+Le comparateur et la liseuse génèrent l’audio localement dans des workers. **Rapide** utilise KittenTTS et **Qualité** utilise Reverb via WebGPU. Un adaptateur matériel WebGPU sélectionne Qualité à l’ouverture des réglages en l’absence de choix enregistré. Sur les appareils sans WebGPU, Rapide reste disponible. Les deux modes conservent leurs propres réglages et proposent uniquement les voix françaises.
+
+KittenTTS sélectionne Mini INT8 et Julien par défaut. Deux workers démarrent la synthèse ensemble. Le second attend à dix morceaux prêts et reprend à cinq. La vitesse affichée de 1,0× correspond à 0,8 dans KittenTTS.
+
+Reverb propose ses deux voix françaises et les formats INT4 et INT8. Les poids, le codec et le vocabulaire représentent environ 386 Mo en INT4 ou 502 Mo en INT8. Le navigateur commence le téléchargement lors d’une écoute ou d’une demande de préparation hors ligne. Un seul worker utilise le GPU. La vitesse de lecture est appliquée à l’audio généré et modifie aussi sa hauteur.
+
+Reverb-TTS est fourni par Software Mansion AI Labs pour un usage non commercial sous licence CC BY-NC 4.0. Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved. Based on Meta Llama 3. [Reverb-TTS](https://huggingface.co/software-mansion/Reverb-TTS) · [Intégration WebGPU](https://docs.swmansion.com/runntime/zoo/text-to-speech/) · [Licence CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) · [Licence Boson](../public/licenses/boson-higgs-audio-2.txt) · [Licence Meta](../public/licenses/meta-llama-3.txt)
 
 Pour utiliser le comparateur en mode avion, téléchargez la Bible puis cliquez sur **Télécharger pour le mode hors ligne** dans les réglages audio. Le cache audio contient le moteur commun et les poids du modèle au format sélectionné. Si vous changez de modèle ou de format, téléchargez ce choix avant de vous déconnecter. Les mises à jour ordinaires du comparateur préservent ce cache. Le navigateur peut libérer ce stockage selon ses règles de quota.
 
@@ -72,7 +78,7 @@ Les poids, le vocabulaire et les voix sont téléchargés depuis des révisions 
 
 ### Activer plusieurs threads WebAssembly par worker
 
-Le réglage **Threads WASM par worker** propose 1, 2 ou 4 threads lorsque `window.crossOriginIsolated` vaut `true`. Pour comparer leur effet sur un même verset, gardez **Workers** sur 1. Le réglage **Workers** fonctionne aussi sur les pages sans isolation.
+Dans les réglages avancés de **Rapide**, **Threads WASM par worker** propose 1, 2 ou 4 threads lorsque `window.crossOriginIsolated` vaut `true`. Pour comparer leur effet sur un même verset, gardez **Workers** sur 1. Le réglage **Workers** fonctionne aussi sur les pages sans isolation.
 
 Sur Nginx, ajoutez les deux `map` ci-dessous dans le contexte `http`. L’isolation s’applique aux pages de lecture, au worker de synthèse et au moteur qui démarre ses propres threads.
 

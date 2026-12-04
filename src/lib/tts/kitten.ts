@@ -2,7 +2,7 @@ import type * as Ort from 'onnxruntime-web/wasm';
 import { unzipSync } from 'fflate';
 import { ttsRuntimeUrl } from './assets.mjs';
 import { readSpeechAsset } from './cache';
-import { modelUrls, SAMPLE_RATE, type SpeechSettings } from './models';
+import { modelUrls, SAMPLE_RATE, type KittenSettings } from './models';
 
 const STYLE_WIDTH = 256;
 const MAX_PHONEMES = 350;
@@ -101,7 +101,7 @@ function trimAudio(waveform: Float32Array, durations: BigInt64Array, keepStart: 
 let runtime: Promise<typeof Ort> | undefined;
 let phonemizer: ReturnType<typeof loadPhonemizer> | undefined;
 
-async function loadRuntime(threads: SpeechSettings['wasmThreads']): Promise<typeof Ort> {
+async function loadRuntime(threads: KittenSettings['wasmThreads']): Promise<typeof Ort> {
   const url = absoluteRuntimeUrl('ort.wasm.min.js');
   const ort: typeof Ort = await import(/* @vite-ignore */ url);
   ort.env.wasm.numThreads = self.crossOriginIsolated ? threads : 1;
@@ -112,7 +112,7 @@ async function loadRuntime(threads: SpeechSettings['wasmThreads']): Promise<type
   return ort;
 }
 
-export async function loadKitten(settings: SpeechSettings) {
+export async function loadKitten(settings: KittenSettings) {
   const urls = modelUrls(settings);
   const [ort, phonemize, vocab, voices, weights] = await Promise.all([
     runtime ??= loadRuntime(settings.wasmThreads).catch(error => { runtime = undefined; throw error; }),
@@ -126,7 +126,7 @@ export async function loadKitten(settings: SpeechSettings) {
   let rows: Float32Array;
   return {
     release: () => session.release(),
-    async speak(text: string, { voice, speed }: SpeechSettings, keepStart: boolean) {
+    async speak(text: string, { voice, speed }: KittenSettings, keepStart: boolean) {
       if (voiceKey !== voice) {
         rows = styleRows(voices[voice + '.npy']);
         voiceKey = voice;

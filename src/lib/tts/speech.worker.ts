@@ -11,6 +11,7 @@ let current: { weights: string; engine: Awaited<ReturnType<typeof loadKitten>> }
 worker.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
   queue = queue.then(async () => {
     try {
+      if (data.settings.engine !== 'kitten') throw new Error('Moteur KittenTTS attendu');
       const weights = data.settings.model + data.settings.format;
       if (current?.weights !== weights) {
         await current?.engine.release();

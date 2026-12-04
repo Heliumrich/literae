@@ -6,6 +6,7 @@ const comparator = '/scriptorium/comparateur';
 const fixtureDirectory = process.env.LITERAE_KITTEN_MODEL_DIR;
 
 test('les commandes audio restent discrètes et les réglages suivent le modèle', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
   const assets: string[] = [];
   page.on('request', request => {
     if (/\/scriptorium\/tts\/|kitten-tts-2-/.test(request.url())) assets.push(request.url());
@@ -13,7 +14,7 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await page.goto(comparator);
   await expect(page.locator('.verse p').first()).toContainText('Dieu');
   await expect(page.locator('.verse-speech')).toHaveCount(0);
-  await page.locator('.speech-settings summary').click();
+  await page.locator('.speech-settings > summary').click();
   await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('mini');
   const voices = page.getByRole('combobox', { name: 'Voix', exact: true });
   await expect(voices).toHaveValue('julien');
@@ -27,6 +28,9 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await expect(voices.getByRole('option')).toHaveText(['Gabriel', 'Nicolas', 'Juliette']);
   await expect(voices).toHaveValue('gabriel');
   await voices.selectOption('nicolas');
+  const advanced = page.getByText('Réglages avancés', { exact: true });
+  await expect(page.getByRole('combobox', { name: 'Workers', exact: true })).toBeHidden();
+  await advanced.click();
   const workers = page.getByRole('combobox', { name: 'Workers', exact: true });
   await expect(workers).toHaveValue('2');
   await workers.selectOption('1');
@@ -42,17 +46,19 @@ test('les commandes audio restent discrètes et les réglages suivent le modèle
   await expect(page.getByRole('button', { name: /Écouter le passage/ }).first()).toBeVisible();
   await expect(page.locator('.speech-settings')).not.toHaveAttribute('open');
   await page.reload();
-  await page.locator('.speech-settings summary').click();
+  await page.locator('.speech-settings > summary').click();
   await expect(page.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveValue('nano');
   await expect(page.getByRole('combobox', { name: 'Format', exact: true })).toHaveValue('int4');
   await expect(page.getByRole('combobox', { name: 'Voix', exact: true })).toHaveValue('nicolas');
   await expect(page.getByRole('combobox', { name: 'Vitesse', exact: true })).toHaveValue('1.2');
+  await advanced.click();
   await expect(workers).toHaveValue('1');
   expect(assets).toEqual([]);
 });
 
 test('le comparateur synthétise un nouveau verset après réouverture hors ligne', async ({ page, context }) => {
   test.skip(!fixtureDirectory, 'Fournir les poids Pico INT4, vocab.json et voices_fr.npz dans LITERAE_KITTEN_MODEL_DIR/pico.');
+  await context.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
   await context.route('**/*', route => route.continue()); // Disable the HTTP cache.
   await context.route('https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/**', route => {
     const filename = new URL(route.request().url()).pathname.split('/').at(-1)!;
@@ -63,7 +69,7 @@ test('le comparateur synthétise un nouveau verset après réouverture hors lign
   await page.getByRole('button', { name: 'Télécharger la Bible', exact: true }).click();
   await expect(page.locator('.offline-panel [role="status"]')).toHaveText('La Bible et le lecteur sont disponibles hors ligne sur cet appareil.', { timeout: 60000 });
   await closeOfflinePanel(page);
-  await page.locator('.speech-settings summary').click();
+  await page.locator('.speech-settings > summary').click();
   await page.getByRole('combobox', { name: 'Modèle', exact: true }).selectOption('pico');
   await page.getByRole('combobox', { name: 'Format', exact: true }).selectOption('int4');
   await page.getByRole('button', { name: 'Télécharger pour le mode hors ligne' }).click();
@@ -75,7 +81,7 @@ test('le comparateur synthétise un nouveau verset après réouverture hors lign
 
   const offline = await context.newPage();
   await offline.goto(comparator + '?ref=Gen%C3%A8se%201%3A1-2');
-  await offline.locator('.speech-settings summary').click();
+  await offline.locator('.speech-settings > summary').click();
   await offline.getByRole('button', { name: 'Activer l’écoute' }).click();
   const workersStarted: string[] = [];
   offline.on('worker', worker => workersStarted.push(worker.url()));
@@ -84,10 +90,40 @@ test('le comparateur synthétise un nouveau verset après réouverture hors lign
   const speaking = offline.locator('.translation-page').first().locator('.verse.speaking');
   await expect(speaking).toHaveAttribute('data-verse', '1', { timeout: 35000 });
   await expect(speaking).toHaveAttribute('data-verse', '2', { timeout: 35000 });
-  await offline.locator('.speech-settings summary').click();
+  await offline.locator('.speech-settings > summary').click();
   await offline.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(offline.getByRole('button', { name: 'Reprendre', exact: true })).toBeVisible();
   await offline.getByRole('button', { name: 'Reprendre', exact: true }).click();
   await offline.getByRole('button', { name: 'Arrêter', exact: true }).click();
   await expect(speaking).toHaveCount(0);
+});
+
+test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres à chaque moteur', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { value: {
+      requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
+    } });
+  });
+  const assets: string[] = [];
+  page.on('request', request => { if (request.url().includes('huggingface.co')) assets.push(request.url()); });
+  await page.goto(comparator);
+  await page.locator('.speech-settings > summary').click();
+  const mode = page.getByRole('combobox', { name: 'Mode', exact: true });
+  const voices = page.getByRole('combobox', { name: 'Voix', exact: true });
+  const format = page.getByRole('combobox', { name: 'Format', exact: true });
+  await expect(mode).toHaveValue('reverb');
+  await expect(format).toHaveValue('int4');
+  await expect(voices.getByRole('option')).toHaveText(['Voix française masculine', 'Voix française féminine']);
+  await expect(page.getByText('Réglages avancés', { exact: true })).toBeHidden();
+  await voices.selectOption('fr_female_standard');
+  await mode.selectOption('kitten');
+  await expect(format).toHaveValue('int8');
+  await expect(voices).toHaveValue('julien');
+  await page.reload();
+  await page.locator('.speech-settings > summary').click();
+  await expect(mode).toHaveValue('kitten');
+  await expect(mode.locator('option[value=reverb]')).toBeEnabled();
+  await mode.selectOption('reverb');
+  await expect(voices).toHaveValue('fr_female_standard');
+  expect(assets).toEqual([]);
 });

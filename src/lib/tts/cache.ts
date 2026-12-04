@@ -12,7 +12,7 @@ export async function speechAvailableOffline(settings: SpeechSettings) {
 
 async function fetchAsset(url: string) {
   const response = await fetch(url, { credentials: 'omit' });
-  if (!response.ok) throw new Error('KittenTTS HTTP ' + response.status + ': ' + url);
+  if (!response.ok) throw new Error('Audio HTTP ' + response.status + ': ' + url);
   return response;
 }
 
@@ -40,4 +40,14 @@ export async function readSpeechAsset(url: string, save = false) {
   // Two workers starting together can reuse the same download, including weights.
   return typeof navigator.locks === 'undefined'
     ? fetchAndStore() : navigator.locks.request(TTS_CACHE + ':' + url, fetchAndStore);
+}
+
+/** Large GPU checkpoints can be sliced as blobs without buffering a cloned fetch branch. */
+export async function readSpeechBlob(url: string) {
+  const cache = await openSpeechCache();
+  const cached = await cache?.match(url);
+  if (cached) return cached.blob();
+  const blob = await (await fetchAsset(url)).blob();
+  if (cache) await cache.put(url, new Response(blob)).catch(() => {});
+  return blob;
 }
