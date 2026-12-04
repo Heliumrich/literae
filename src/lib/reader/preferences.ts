@@ -65,5 +65,13 @@ export function readerCss(settings: ReaderSettings, dark: boolean, origin: strin
       a.literae-noteref::after, a.reader-inline-bible::after { content: ''; position: absolute; inset: -4px; }
     }
     ::selection { background: ${palette.link}; color: ${palette.bg}; }
+    ::highlight(literae-speaking) { background-color: color-mix(in srgb, ${palette.link} 15%, ${palette.bg}); }
+    html body .literae-speaking { background-color: color-mix(in srgb, ${palette.link} 15%, ${palette.bg}) !important; }
+    html[data-speech-seek] :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) { cursor: pointer; }
+    @media (hover: hover) {
+      html[data-speech-seek] body :is(p, li, blockquote, h1, h2, h3, h4, h5, h6):hover {
+        background-color: color-mix(in srgb, ${palette.link} 8%, ${palette.bg}) !important;
+      }
+    }
   `;
 }

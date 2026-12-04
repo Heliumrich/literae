@@ -1,4 +1,4 @@
-import { chooseChapter, openToc, expectCurrentChapter } from './reader-helpers';
+import { chooseChapter, openToc, expectCurrentChapter, servePreparedEpubs } from './reader-helpers';
 import { test, expect, devices, type Page, type Frame } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -25,6 +25,7 @@ test.beforeEach(async ({ context }) => {
     const response = await route.fetch({ url: localUrl(route.request().url()) });
     await route.fulfill({ response });
   });
+  await servePreparedEpubs(context, MAIN_ORIGIN);
 });
 
 test.beforeAll(async ({ request }) => {
@@ -32,7 +33,7 @@ test.beforeAll(async ({ request }) => {
   const { items } = await response.json();
   expect(items.length).toBeGreaterThan(0);
   for (const item of items) {
-    if (item.cover) expect(item.cover).toMatch(/\?key=medium&v=[a-f0-9]{12}$/);
+    if (item.cover) expect(item.cover).toMatch(/\?key=thumbnail&v=[a-f0-9]{12}$/);
   }
   const confessions = items.find((item: { title: string }) => item.title === 'Confessions');
   bookPath = confessions.href;

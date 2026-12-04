@@ -1,31 +1,90 @@
 import { splitReverbSpeech, splitSpeech } from '../tts/text';
 
-const excluded = 'nav, aside, script, style, svg, audio, video, [hidden], [aria-hidden="true"], [role="doc-footnote"], [role="doc-endnote"], [role="doc-noteref"], a[href*="literae-notes/"], .literae-cover';
+const excluded = 'nav, aside, script, style, svg, audio, video, [hidden], [aria-hidden="true"], [role="doc-footnote"], [role="doc-endnote"], [role="doc-noteref"], a[href*="literae-notes/"], .literae-cover, [epub\\:type~="noteref"], [epub\\:type~="footnote"], [epub\\:type~="endnotes"]';
 const blockSelector = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dt, dd, div, section';
+const highlightName = 'literae-speaking';
 
-export function* readerSpeechText(doc: Document, fromY?: number, engine: 'kitten' | 'reverb' = 'kitten') {
-  if (!doc.body || doc.querySelector('meta[name="calibre:cover"][content="true"], .literae-cover')) return;
+export type SpeechPosition = { href: string; offset: number };
+export const speechPositionKey = (fileId: string) => 'literae-epub-speech-v1:' + fileId;
+export function parseSpeechPosition(value: unknown): SpeechPosition | null {
+  if (!value || typeof value !== 'object') return null;
+  const { href, offset } = value as SpeechPosition;
+  return typeof href === 'string' && !!href && Number.isSafeInteger(offset) && offset >= 0 ? { href, offset } : null;
+}
+
+export type SpeechSpan = { start: number; end: number };
+type TextRun = { node: Text; offset: number; start: number; end: number; block: Element };
+
+/** The same offsets address the detached chapter and its rendered iframe. */
+export function readerSpeechContent(doc: Document) {
+  let text = '';
+  const runs: TextRun[] = [];
+  if (!doc.body || doc.querySelector('meta[name="calibre:cover"][content="true"], .literae-cover')) return { text, runs };
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-  let block: Element | null = null;
-  const parts: string[] = [];
-  let pending = '';
-  let started = fromY === undefined;
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
+  let block: Element | undefined;
+  let space = false;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const element = node.parentElement;
-    if (!element || element.closest(excluded)
-      || element.closest('[epub\\:type~="noteref"], [epub\\:type~="footnote"], [epub\\:type~="endnotes"]')) continue;
+    if (!element || element.closest(excluded)) continue;
     const current = element.closest(blockSelector) || doc.body;
-    if (current !== block) {
-      if (pending.trim()) parts.push(pending.trim());
-      pending = '';
+    for (const match of node.data.matchAll(/[^\s\u00ad]+|\s+/gu)) {
+      if (/^\s/u.test(match[0])) { space = true; continue; }
+      if (text && (space || current !== block)) text += ' ';
+      const start = text.length;
+      text += match[0].replaceAll('ſ', 's');
+      runs.push({ node, offset: match.index, start, end: text.length, block: current });
       block = current;
-      // Compare against the visible offset in the current EPUB frame.
-      started ||= current.getBoundingClientRect().bottom > fromY!;
+      space = false;
     }
-    if (started) pending += node.textContent || '';
   }
-  if (pending.trim()) parts.push(pending.trim());
+  return { text, runs };
+}
+
+type SpeechContent = ReturnType<typeof readerSpeechContent>;
+
+export function* readerSpeechChunks(content: SpeechContent, offset: number, engine: 'kitten' | 'reverb') {
   const split = engine === 'reverb' ? splitReverbSpeech : splitSpeech;
-  yield* split(parts.join(' '));
+  let end = offset;
+  for (const text of split(content.text.slice(offset))) {
+    while (content.text[end] === ' ') end++;
+    const start = end;
+    // The splitter may join adjacent sentences with a space. Keep coordinates
+    // in the EPUB text by counting the conserved non-space characters.
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === ' ') continue;
+      while (content.text[end] === ' ') end++;
+      end++;
+    }
+    yield { text, start, end };
+  }
+}
+
+function runIndex(runs: TextRun[], offset: number) {
+  let low = 0, high = runs.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (runs[mid].end <= offset) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/** Paint the passage without changing the EPUB text or its location markers. */
+export function highlightSpeech(content: SpeechContent, span: SpeechSpan) {
+  const first = runIndex(content.runs, span.start);
+  const last = runIndex(content.runs, span.end - 1);
+  const start = content.runs[first], end = content.runs[last];
+  if (!start || !end) return;
+  const doc = start.node.ownerDocument;
+  const range = doc.createRange();
+  range.setStart(start.node, start.offset + span.start - start.start);
+  range.setEnd(end.node, end.offset + span.end - end.start);
+  const win = doc.defaultView as (Window & typeof globalThis) | null;
+  if (win?.CSS?.highlights && win.Highlight) {
+    win.CSS.highlights.set(highlightName, new win.Highlight(range));
+    return { range, clear: () => { win.CSS.highlights.delete(highlightName); } };
+  }
+  const blocks = new Set(content.runs.slice(first, last + 1).map(run => run.block));
+  for (const block of blocks) block.classList.add(highlightName);
+  return { range, clear: () => { for (const block of blocks) block.classList.remove(highlightName); } };
 }

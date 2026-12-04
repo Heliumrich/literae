@@ -1,0 +1,149 @@
+import { chromium, devices, expect, test, type Page } from '@playwright/test';
+import { chooseChapter } from './reader-helpers';
+
+const original = '/scriptorium/bibliotheque/kempis-imitation-jesus-christ';
+const renamed = '/scriptorium/bibliotheque/imitation-nouveau-slug';
+const toolbar = (page: Page) => page.locator('.reader-speech > .speech-settings > summary');
+const chapter = (page: Page) => page.locator('[data-reader="toc-current"]');
+const paragraph = (page: Page) => page.frameLocator('.epub-container iframe').first().locator('p').first();
+
+async function highlightedPassage(page: Page) {
+  return page.locator('.epub-container').evaluate(container => {
+    const view = container.getBoundingClientRect();
+    for (const frame of container.querySelectorAll('iframe')) {
+      const win = frame.contentWindow as (Window & typeof globalThis) | null;
+      const mark = win?.CSS.highlights?.get('literae-speaking');
+      const range = mark && [...mark][0] as Range | undefined;
+      if (!range) continue;
+      const line = range.getClientRects()[0];
+      const top = frame.getBoundingClientRect().top + line.top - view.top;
+      return { text: range.toString(), visible: top >= -2 && top < view.height - 16 };
+    }
+    return null;
+  });
+}
+
+test('la lecture audio suit le texte et les deux signets survivent au redémarrage et au changement de slug', async ({ baseURL }, testInfo) => {
+  async function reopen(path: string) {
+    const context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), {
+      ...devices['Pixel 7'],
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+      baseURL,
+      serviceWorkers: 'block',
+    });
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', { value: {
+        requestAdapter: async () => ({ info: { isFallbackAdapter: false } }),
+      } });
+    });
+    await context.route('**/*', route => route.request().url().startsWith(baseURL + '/')
+      ? route.continue() : route.abort());
+    await context.route('https://api.literae.ch/assets/**', async route => {
+      if (route.request().resourceType() !== 'fetch') return route.continue();
+      await route.fulfill({
+        path: 'tests/fixtures/reader-a.epub',
+        contentType: 'application/epub+zip',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      });
+    });
+    await context.route('**' + renamed, async route => {
+      await route.fulfill({ response: await route.fetch({ url: baseURL + original }) });
+    });
+    await context.route('**/speech-worker-reverb-*.js', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: 'onmessage = ({ data: { id } }) => postMessage({ id, samples: new Float32Array(9000).fill(.1) });',
+    }));
+    try {
+      const page = context.pages()[0];
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-reader="viewport"]')).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
+      await expect(page.locator('[data-reader="error"]')).toBeHidden();
+      return { context, page };
+    } catch (error) {
+      await context.close();
+      throw error;
+    }
+  }
+
+  async function bookmarks(page: Page) {
+    const file = await page.locator('[data-reader="edition"]').inputValue();
+    return page.evaluate(id => ({
+      reading: JSON.parse(localStorage.getItem('literae-epub-progress-v2:' + id) || 'null'),
+      audio: JSON.parse(localStorage.getItem('literae-epub-speech-v1:' + id) || 'null'),
+    }), file);
+  }
+
+  const first = await reopen(original);
+  const page = first.page;
+  let saved: Awaited<ReturnType<typeof bookmarks>>;
+  let spoken: Awaited<ReturnType<typeof highlightedPassage>>;
+  try {
+    await chooseChapter(page, 'Livre premier');
+    await expect.poll(async () => (await bookmarks(page)).reading?.cfi).toMatch(/^epubcfi\(/);
+    const start = (await bookmarks(page)).reading.cfi;
+    await toolbar(page).tap();
+    await expect(page.getByRole('combobox', { name: 'Mode', exact: true })).toHaveValue('reverb');
+    await page.getByRole('button', { name: 'Écouter en choisissant un paragraphe' }).tap();
+    await expect(paragraph(page)).toHaveCSS('cursor', 'pointer');
+    await paragraph(page).tap();
+    const scroll = page.locator('.epub-container');
+    await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(600);
+    await toolbar(page).tap();
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap();
+    await expect.poll(async () => (await highlightedPassage(page))?.visible).toBe(true);
+    spoken = await highlightedPassage(page);
+    const audio = (await bookmarks(page)).audio;
+    expect(audio.href).toBe('premier.xhtml');
+    expect(audio.offset).toBeGreaterThan(0);
+    expect((await bookmarks(page)).reading.cfi).toBe(start);
+
+    await page.getByRole('button', { name: 'Arrêter', exact: true }).tap();
+    await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeLessThan(100);
+    await expect.poll(() => highlightedPassage(page)).toBeNull();
+    await chooseChapter(page, 'Livre deuxième');
+    await expect.poll(async () => (await bookmarks(page)).reading?.cfi).not.toBe(start);
+    saved = await bookmarks(page);
+    expect(saved.audio).toEqual(audio);
+  } finally {
+    await first.context.close();
+  }
+
+  const second = await reopen(renamed);
+  const restored = second.page;
+  try {
+    await expect(restored).toHaveURL(new RegExp(renamed + '$'));
+    await expect(chapter(restored)).toHaveText('Livre deuxième');
+    expect((await bookmarks(restored)).audio).toEqual(saved.audio);
+    const textPosition = (await bookmarks(restored)).reading.cfi;
+    await toolbar(restored).tap();
+    await restored.getByRole('button', { name: 'Continuer l’écoute', exact: true }).tap();
+    await expect.poll(() => highlightedPassage(restored), { intervals: [25, 50, 75] }).toEqual(spoken);
+    await expect(chapter(restored)).toHaveText('Livre premier');
+    expect((await bookmarks(restored)).reading.cfi).toBe(textPosition);
+    await toolbar(restored).tap();
+    await restored.getByRole('button', { name: 'Pause', exact: true }).tap();
+    const record = (await bookmarks(restored)).audio;
+    await restored.getByRole('button', { name: 'Fermer les réglages audio' }).tap();
+    await restored.locator('.epub-container').evaluate(container => { container.scrollTop = 0; });
+    await paragraph(restored).tap();
+    await expect.poll(async () => (await highlightedPassage(restored))?.text).toMatch(/^Édition A, passage 0/);
+    expect((await bookmarks(restored)).audio).toEqual(record);
+    await toolbar(restored).tap();
+    await restored.getByRole('button', { name: 'Réinitialiser l’avancée audio', exact: true }).tap();
+    await expect(chapter(restored)).toHaveText('Livre deuxième', { timeout: 20000 });
+    await expect.poll(() => restored.locator('.epub-container').evaluate(container => {
+      const frame = [...container.querySelectorAll('iframe')].find(frame =>
+        frame.contentDocument?.documentElement.dataset.readerSource?.endsWith('deuxieme.xhtml'));
+      if (!frame) return false;
+      const top = frame.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      return top >= -100 && top < 100;
+    })).toBe(true);
+    await expect.poll(() => highlightedPassage(restored)).toBeNull();
+    expect((await bookmarks(restored)).audio).toBeNull();
+    await expect(restored.getByRole('button', { name: 'Continuer l’écoute', exact: true })).toBeHidden();
+    await restored.getByRole('button', { name: 'Écouter en choisissant un paragraphe' }).tap();
+    await expect(restored.locator('.reader-speech')).toHaveAttribute('data-speech-enabled', 'true');
+  } finally {
+    await second.context.close();
+  }
+});

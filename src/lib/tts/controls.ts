@@ -41,13 +41,14 @@ function validSpeed(speed?: number) {
 }
 
 type Options = {
-  onStart?: () => void;
+  onStart?: (resume: boolean) => void;
+  onReset?: () => void;
   onEnabled?: (enabled: boolean) => void;
   onState?: (state: SpeechState) => void;
 };
 
 export function mountSpeechControls(root: HTMLElement, options: Options) {
-  if (!speechSupported()) return { engine: 'kitten' as const, play: async () => {}, stop() {}, dispose() {} };
+  if (!speechSupported()) return { engine: 'kitten' as const, play: async () => {}, stop() {}, dispose() {}, setResumeAvailable(_available: boolean) {}, setSelectionMode(_enabled: boolean) {} };
   const player = new SpeechPlayer(render, log);
   const play = (chunks: SpeechChunks, target: string) => player.play(chunks, { ...preferences[engine] }, target);
   const controller = { play, stop: () => player.stop(), dispose: () => player.dispose() };
@@ -79,9 +80,11 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
         </details>
         <p class="speech-status" data-speech="reverb-size" hidden></p>
         <div class="speech-actions">
+          ${options.onStart ? '<button type="button" data-speech="continue" hidden>Continuer l’écoute</button>' : ''}
           <button type="button" data-speech="start"></button>
           <button type="button" data-speech="pause" hidden>Pause</button>
           <button type="button" data-speech="stop" hidden>Arrêter</button>
+          ${options.onReset ? '<button type="button" data-speech="reset" hidden>Réinitialiser l’avancée audio</button>' : ''}
         </div>
         <button type="button" data-speech="download">Télécharger pour le mode hors ligne</button>
         <p class="speech-status" role="status" data-speech="status"></p>
@@ -117,6 +120,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     find('isolation').hidden = globalThis.crossOriginIsolated;
   }
   const start = find<HTMLButtonElement>('start');
+  const resume = root.querySelector<HTMLButtonElement>('[data-speech="continue"]');
+  const reset = root.querySelector<HTMLButtonElement>('[data-speech="reset"]');
   const pause = find<HTMLButtonElement>('pause');
   const stop = find<HTMLButtonElement>('stop');
   const download = find<HTMLButtonElement>('download');
@@ -130,6 +135,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   let engine: Engine = 'kitten';
   let gpuCheck: Promise<void> | undefined;
   let enabled = false;
+  let selectionMode = false;
+  let resumeAvailable = false;
   let phase: SpeechState['phase'] = 'idle';
   let downloading = false;
   let playbackText = '';
@@ -169,7 +176,11 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     summary.title = active ? 'Lecture audio en cours · commandes' : 'Lecture audio';
     summary.setAttribute('aria-label', summary.title);
     start.hidden = !!options.onStart && active;
-    start.textContent = options.onStart ? 'Écouter depuis le texte affiché' : enabled ? 'Désactiver l’écoute' : 'Activer l’écoute';
+    start.textContent = options.onStart
+      ? selectionMode ? 'Désactiver l’écoute' : 'Écouter en choisissant un paragraphe'
+      : enabled ? 'Désactiver l’écoute' : 'Activer l’écoute';
+    if (resume) resume.hidden = active || !resumeAvailable;
+    if (reset) reset.hidden = !resumeAvailable;
     pause.hidden = phase !== 'playing' && phase !== 'paused';
     pause.textContent = phase === 'paused' ? 'Reprendre' : 'Pause';
     stop.hidden = !active;
@@ -275,8 +286,15 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     save();
   }, { signal });
 
+  function startReader(resuming: boolean) {
+    details.open = false;
+    summary.focus({ preventScroll: true });
+    options.onStart?.(resuming);
+  }
+  resume?.addEventListener('click', () => startReader(true), { signal });
+  reset?.addEventListener('click', () => options.onReset?.(), { signal });
   start.addEventListener('click', () => {
-    if (options.onStart) { options.onStart(); return; }
+    if (options.onStart) { startReader(false); return; }
     enabled = !enabled;
     root.dataset.speechEnabled = String(enabled);
     if (!enabled) player.stop();
@@ -324,5 +342,15 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
   speed.replaceChildren(...SPEEDS.map(value => new Option((value + .2).toFixed(1).replace('.', ',') + '×', String(value))));
   refreshSettings();
   refreshControls();
-  return { ...controller, get engine() { return engine; }, dispose() { listeners.abort(); player.dispose(); } };
+  return {
+    ...controller,
+    get engine() { return engine; },
+    setResumeAvailable(available: boolean) { resumeAvailable = available; refreshControls(); },
+    setSelectionMode(value: boolean) {
+      selectionMode = value;
+      root.dataset.speechEnabled = String(value);
+      refreshControls();
+    },
+    dispose() { listeners.abort(); player.dispose(); },
+  };
 }

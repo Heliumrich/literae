@@ -5,8 +5,8 @@ import { modernizeDocument, modernizeText } from './text';
 import type Section from 'epubjs/types/section';
 import type { BookEdition } from '../books';
 import { mountSpeechControls } from '../tts/controls';
-import type { SpeechChunk } from '../tts/player';
-import { readerSpeechText } from './speech';
+import type { SpeechChunk, SpeechState } from '../tts/player';
+import { highlightSpeech, parseSpeechPosition, readerSpeechContent, readerSpeechChunks, speechPositionKey, type SpeechPosition, type SpeechSpan } from './speech';
 import { PALETTES, SETTINGS_KEY, parseSettings, readerCss } from './preferences';
 import { lastEditionKey, legacyProgressForFile, parseProgress, progressKey, type ReadingProgress } from './progress';
 
@@ -51,46 +51,209 @@ async function initReader(root: HTMLElement) {
   let navigationController: AbortController | undefined;
   let storageAvailable = true;
   const prefetched = new Set<number>();
-  let readingIndex = 0;
-  const speech = mountSpeechControls(el('speech'), { onStart: listen });
-  window.addEventListener('pagehide', () => speech.stop());
+  const speechContent = new WeakMap<Document, ReturnType<typeof readerSpeechContent>>();
+  type AudioPart = SpeechSpan & { section: Section };
+  type Listening = { active: ContinuousRendition; started: boolean; part?: AudioPart };
+  let audioBookmark: SpeechPosition | null = null;
+  let listening: Listening | undefined;
+  let returningToText = false;
+  let choosingParagraph = false;
+  let audioSequence = 0;
+  let audioPhase: SpeechState['phase'] = 'idle';
+  let clearHighlight: (() => void) | undefined;
+  const speech = mountSpeechControls(el('speech'), {
+    onStart: resume => {
+      if (!canSave || returningToText) return;
+      if (resume && audioBookmark) { listen(audioBookmark); return; }
+      choosingParagraph = !choosingParagraph;
+      refreshSpeechSelection();
+      if (choosingParagraph) viewport.scrollIntoView({ block: 'nearest' });
+    },
+    onReset: () => {
+      audioBookmark = null;
+      writeLocal(speechPositionKey(selected.id), null);
+      choosingParagraph = false;
+      speech.setResumeAvailable(false);
+      speech.stop();
+    },
+    onState: speechStateChanged,
+  });
+  window.addEventListener('pagehide', stopListening);
 
-  function listen() {
+  function refreshSpeechSelection() {
+    const active = audioPhase === 'loading' || audioPhase === 'playing' || audioPhase === 'paused';
+    const enabled = active || choosingParagraph;
+    speech.setSelectionMode(enabled);
+    for (const view of rendition?.manager?.views.all() ?? []) {
+      view.contents?.document.documentElement.toggleAttribute('data-speech-seek', enabled);
+    }
+  }
+
+  function contentFor(doc: Document) {
+    let content = speechContent.get(doc);
+    if (!content) {
+      content = readerSpeechContent(doc);
+      speechContent.set(doc, content);
+    }
+    return content;
+  }
+
+  function clearSpeechHighlight() {
+    clearHighlight?.();
+    clearHighlight = undefined;
+  }
+
+  function stopListening() {
+    listening = undefined;
+    choosingParagraph = false;
+    clearSpeechHighlight();
+    speech.stop();
+  }
+
+  function speechStateChanged(state: SpeechState) {
+    const session = listening, previousPhase = audioPhase;
+    audioPhase = state.phase;
+    refreshSpeechSelection();
+    if (!session) return;
+    if (state.phase === 'loading') session.started = true;
+    if (state.phase === 'playing' && previousPhase === 'paused' && session.part) {
+      void followSpeech(session, session.part, true);
+    }
+    if ((state.phase === 'idle' || state.phase === 'error') && session.started) {
+      listening = undefined;
+      clearSpeechHighlight();
+      void returnToText(session.active);
+    }
+  }
+
+  async function returnToText(active: ContinuousRendition) {
+    returningToText = true;
+    const currentEpoch = epoch;
+    const saved = bookmark;
+    const section = book?.spine.get(saved?.cfi);
+    let rendered: ((section: Section) => void) | undefined;
+    try {
+      if (!saved || !section || !positionText(active, section, saved.cfi)) {
+        const displayed = new Promise<void>(resolve => {
+          rendered = renderedSection => { if (renderedSection.index === section?.index) resolve(); };
+          active.on('rendered', rendered);
+        });
+        // The chapter can already be visible while the continuous manager
+        // is still filling neighbouring views and waiting to resolve display().
+        await Promise.race([restorePosition(saved, active), displayed]);
+        await nextFrame();
+        if (currentEpoch === epoch && saved && section) positionText(active, section, saved.cfi);
+      }
+      if (currentEpoch !== epoch || active !== rendition) return;
+      // EPUB.js returns a full Location for the continuous manager.
+      const location = active.currentLocation() as unknown as Location | undefined;
+      if (location?.start && location.start.href === section?.href) saveLocation(location);
+    }
+    catch (error) { console.error('Reprise de la lecture du texte', error); }
+    finally {
+      if (rendered) active.off('rendered', rendered);
+      if (currentEpoch === epoch && active === rendition) {
+        returningToText = false;
+        void active.reportLocation();
+      }
+    }
+  }
+
+  function listen(saved: SpeechPosition) {
     const active = rendition;
     const currentBook = book;
-    if (!active || !currentBook || !canSave) return;
-    const start = sections.findIndex(section => section.index === readingIndex);
-    const readingSections = sections.slice(Math.max(0, start));
-    const activeEpoch = epoch;
+    if (!active || !currentBook || !canSave || returningToText) return;
+    choosingParagraph = false;
+    clearSpeechHighlight();
+    const start = sections.findIndex(section => section.href === saved.href);
+    if (start < 0) return;
+    const readingSections = sections.slice(start);
     const engine = speech.engine;
-    const firstView = active.manager.views.all().find(view => view.index === readingIndex && view.displayed);
-    const frame = firstView?.element.querySelector('iframe');
-    const offset = frame ? Math.max(0, viewport.getBoundingClientRect().top - frame.getBoundingClientRect().top) : undefined;
+    const fileId = selected.id;
+    const session: Listening = listening = { active, started: false };
 
-    async function* chunks(active: ContinuousRendition, currentBook: Book): AsyncGenerator<SpeechChunk> {
+    async function* chunks(currentBook: Book): AsyncGenerator<SpeechChunk> {
       for (const section of readingSections) {
-        if (activeEpoch !== epoch || rendition !== active) return;
+        if (listening !== session) return;
         if (/(?:titlepage[^/]*\.xhtml|(?:^|\/)literae-notes\/)/iu.test(section.href)) continue;
-        const isVisible = section.index === firstView?.index;
-        const contents = isVisible ? firstView?.contents?.document
-          : active.manager.views.all().find(view => view.index === section.index && view.displayed)?.contents?.document;
+        const contents = session.active.manager.views.all().find(view => view.index === section.index && view.displayed)?.contents?.document;
         // Use the detached chapter if EPUB.js has not rendered its iframe yet.
         const doc = contents || (await section.load(currentBook.load.bind(currentBook))).ownerDocument;
-        if (activeEpoch !== epoch) return;
+        if (listening !== session) return;
         if (!doc) continue;
-        let first = true;
-        for (const text of readerSpeechText(doc, isVisible ? offset : undefined, engine)) {
-          const follow = first && !isVisible;
-          first = false;
-          yield { text, onStart: follow ? () => {
-            if (activeEpoch === epoch && active === rendition) {
-              void active.display(section.href).catch(error => console.error('Navigation de la lecture audio', error));
+        const content = contentFor(doc);
+        const offset = saved.href === section.href && saved.offset < content.text.length ? saved.offset : 0;
+        for (const { text, start, end } of readerSpeechChunks(content, offset, engine)) {
+          const part = { section, start, end };
+          if (!session.part) {
+            session.part = part;
+            await followSpeech(session, part, true);
+            if (listening !== session) return;
+          }
+          yield { text, onStart: () => {
+            if (listening !== session) return;
+            const farthest = audioBookmark ? currentBook.spine.get(audioBookmark.href)?.index : undefined;
+            if (!audioBookmark || farthest === undefined || section.index > farthest || section.index === farthest && start > audioBookmark.offset) {
+              audioBookmark = { href: section.href, offset: start };
+              writeLocal(speechPositionKey(fileId), audioBookmark);
+              speech.setResumeAvailable(true);
             }
-          } : undefined };
+            session.part = part;
+            void followSpeech(session, part, false);
+          } };
         }
       }
     }
-    void speech.play(chunks(active, currentBook), 'book');
+    void speech.play(chunks(currentBook), 'book:' + ++audioSequence);
+  }
+
+  function chooseSpeechParagraph(event: MouseEvent, doc: Document, href: string) {
+    if ((!listening && !choosingParagraph) || !canSave || event.defaultPrevented
+      || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as Element;
+    if (!target.closest || target.closest('a, button, input, select, textarea') || doc.getSelection()?.type === 'Range') return;
+    const paragraph = target.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6');
+    if (!paragraph) return;
+    const first = contentFor(doc).runs.find(run => paragraph.contains(run.node));
+    if (first) listen({ href, offset: first.start });
+  }
+
+  async function followSpeech(session: Listening, part: AudioPart, first: boolean) {
+    const { active } = session;
+    const findView = () => active.manager.views.all().find(view => view.index === part.section.index && view.displayed && view.contents);
+    clearSpeechHighlight();
+    try {
+      if (!findView()) {
+        await active.display(part.section.href);
+        await nextFrame();
+      }
+      if (listening !== session || session.part !== part) return;
+      const view = findView();
+      const doc = view?.contents?.document, frame = view?.element.querySelector('iframe');
+      if (!doc || !frame) return;
+      const highlighted = highlightSpeech(contentFor(doc), part);
+      if (!highlighted) return;
+      clearSpeechHighlight();
+      clearHighlight = highlighted.clear;
+      const container = active.manager.container;
+      const inset = Math.min(56, container.clientHeight * .12);
+      const rects = highlighted.range.getClientRects();
+      if (rects.length) {
+        const frameTop = frame.getBoundingClientRect().top - container.getBoundingClientRect().top;
+        const top = frameTop + rects[0].top;
+        const bottom = frameTop + rects[rects.length - 1].bottom;
+        if (top < 0 || bottom > container.clientHeight && top > inset) {
+          container.scrollTop += top - inset;
+        }
+      }
+      if (first) {
+        const bounds = viewport.getBoundingClientRect();
+        const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.bottom < 100 || bounds.top > visibleHeight - Math.min(220, bounds.height / 2)) {
+          viewport.scrollIntoView({ block: 'center' });
+        }
+      }
+    } catch (error) { console.error('Navigation de la lecture audio', error); }
   }
 
   const dark = () => document.documentElement.dataset.theme === 'dark';
@@ -117,6 +280,7 @@ async function initReader(root: HTMLElement) {
       .literae-cover { height: 100%; position: relative; }
     ` : readerCss(settings, dark(), location.origin);
     modernizeDocument(doc, settings.modernize);
+    doc.documentElement.toggleAttribute('data-speech-seek', !!listening || choosingParagraph);
     notes?.refreshInline(doc);
     doc.documentElement.lang ||= 'fr';
   }
@@ -163,13 +327,15 @@ async function initReader(root: HTMLElement) {
   }
   function saveLocation(location: Location) {
     if (!canSave || !location.start?.cfi || !rendition) return;
-    const index = readingIndex = location.start.index;
+    const index = location.start.index;
     const view = rendition.manager.views.all().find(view => view.index === index && view.displayed);
     const bounds = view?.element.getBoundingClientRect();
     const top = rendition.manager.container.getBoundingClientRect().top;
     const fraction = bounds?.height ? Math.max(0, Math.min(.999, (top - bounds.top) / bounds.height)) : 0;
-    bookmark = { cfi: location.start.cfi, updated: Date.now() };
-    storageAvailable = writeLocal(progressKey(selected.id), bookmark);
+    if (!listening && !returningToText) {
+      bookmark = { cfi: location.start.cfi, updated: Date.now() };
+      storageAvailable = writeLocal(progressKey(selected.id), bookmark);
+    }
     const percent = Math.min(100, Math.round((index + fraction) / Math.max(1, sections.length) * 100));
     progressLabel.textContent = `${percent} %${storageAvailable ? '' : ' · Sauvegarde indisponible'}`;
     previous.disabled = location.atStart;
@@ -180,18 +346,37 @@ async function initReader(root: HTMLElement) {
 
   async function restorePosition(progress: ReadingProgress | null, active: ContinuousRendition) {
     if (!progress) { await active.display(); return; }
-    try { await active.display(progress.cfi); }
+    try {
+      const section = book?.spine.get(progress.cfi);
+      await active.display(progress.cfi);
+      await nextFrame();
+      if (section) positionText(active, section, progress.cfi);
+    }
     catch { await active.display(); } // A replaced EPUB may invalidate its old CFI.
   }
 
+  function positionText(active: ContinuousRendition, section: Section, cfi: string) {
+    if (active !== rendition) return false;
+    const view = active.manager.views.all().find(view => view.index === section.index && view.contents);
+    const frame = view?.element.querySelector('iframe');
+    if (!view?.contents || !frame) return false;
+    const rect = view.contents.range(cfi)?.getClientRects()[0];
+    const container = active.manager.container;
+    const delta = frame.getBoundingClientRect().top + (rect?.top || 0) - container.getBoundingClientRect().top;
+    if (Math.abs(delta) > 1) container.scrollTop += delta;
+    toc.setCurrent(section.href);
+    return true;
+  }
+
   function requestEdition(id: string) {
-    speech.stop();
-    readingIndex = 0;
+    canSave = false;
+    returningToText = false;
+    stopListening();
+    speech.setResumeAvailable(false);
     navigationController?.abort();
     const requested = editions.find(edition => edition.id === id);
     if (requested) el<HTMLAnchorElement>('download').href = requested.downloadUrl;
     const currentEpoch = ++epoch;
-    canSave = false;
     controller?.abort();
     window.clearTimeout(settingsTimer);
     settingsEpoch++;
@@ -266,7 +451,11 @@ async function initReader(root: HTMLElement) {
         if (currentEpoch !== epoch) return;
         styleDocument(contents);
         const source = sections.find(section => section.index === contents.sectionIndex)?.href;
-        if (source) notes?.bind(contents, source);
+        if (source) {
+          notes?.bind(contents, source);
+          const doc = contents.document;
+          doc.addEventListener('click', event => chooseSpeechParagraph(event, doc, source));
+        }
         contents.on('keydown', onKeydown);
       });
       active.on('rendered', (_section: Section, view: { iframe?: HTMLIFrameElement }) => {
@@ -282,6 +471,9 @@ async function initReader(root: HTMLElement) {
       for (const view of active.manager.views.all()) if (view.contents) view.expand();
       await active.manager.fill();
       if (currentEpoch !== epoch) return;
+      audioBookmark = parseSpeechPosition(readLocal(speechPositionKey(selected.id)));
+      if (audioBookmark && !sections.some(section => section.href === audioBookmark?.href)) audioBookmark = null;
+      speech.setResumeAvailable(!!audioBookmark);
       canSave = true;
       writeLocal(editionKey, selected.id);
       viewport.setAttribute('aria-busy', 'false');
@@ -295,11 +487,19 @@ async function initReader(root: HTMLElement) {
   }
 
   async function navigate(action: () => Promise<unknown>) {
-    if (!rendition || !canSave) return;
-    speech.stop();
+    if (!rendition || !canSave || returningToText) return;
+    const active = rendition, wasListening = !!listening;
+    if (wasListening) returningToText = true;
+    stopListening();
     error.hidden = true;
     message.textContent = '';
     try { await action(); } catch { fail(); }
+    finally {
+      if (wasListening && active === rendition) {
+        returningToText = false;
+        void active.reportLocation();
+      }
+    }
   }
   /** EPUB.js resolves display before injected typography has finished resizing its frames. */
   async function displayChapter(href: string) {
@@ -360,7 +560,7 @@ async function initReader(root: HTMLElement) {
     writeLocal(SETTINGS_KEY, settings);
     window.clearTimeout(settingsTimer);
     const currentEpoch = ++settingsEpoch;
-    const saved = bookmark;
+    const saved = listening ? null : bookmark;
     settingsTimer = window.setTimeout(async () => {
       const active = rendition;
       if (!active || viewport.getAttribute('aria-busy') === 'true') return;
@@ -372,7 +572,8 @@ async function initReader(root: HTMLElement) {
         await Promise.all(views.map(view => view.contents!.document.fonts.ready));
         if (currentEpoch !== settingsEpoch || active !== rendition) return;
         active.resize(viewport.clientWidth, viewport.clientHeight);
-        if (saved) await active.display(saved.cfi);
+        if (listening?.part) await followSpeech(listening, listening.part, false);
+        else if (saved) await active.display(saved.cfi);
       } catch { /* A section may disappear as the continuous reader trims its frames. */ }
       finally {
         if (currentEpoch === settingsEpoch && active === rendition) {
