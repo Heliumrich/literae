@@ -30,7 +30,6 @@ function readPreferences() {
     engine: 'reverb',
     voice: saved?.reverb?.voice === 'fr_female_standard' ? 'fr_female_standard' : 'fr_male_standard',
     format: saved?.reverb?.format === 'int8' ? 'int8' : 'int4',
-    speed: validSpeed(saved?.reverb?.speed),
   };
   const choice = saved?.engine === 'kitten' || saved?.engine === 'reverb' ? saved.engine : undefined;
   return { kitten, reverb, choice };
@@ -67,7 +66,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
           <label data-speech="kitten-model">Modèle <select data-speech="model"></select></label>
           <label>Format <select data-speech="format"><option value="int8">INT8</option><option value="int4">INT4</option></select></label>
           <label>Voix <select data-speech="voice"></select></label>
-          <label>Vitesse <select data-speech="speed"></select></label>
+          <label data-speech="kitten-speed">Vitesse <select data-speech="speed"></select></label>
         </div>
         <p class="speech-status" data-speech="gpu" hidden></p>
         <details class="speech-advanced" data-speech="advanced">
@@ -203,6 +202,7 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     mode.value = engine;
     const isKitten = settings.engine === 'kitten';
     find('kitten-model').hidden = !isKitten;
+    find('kitten-speed').hidden = !isKitten;
     find('advanced').hidden = !isKitten;
     find('credits').hidden = isKitten;
     const reverbSize = find('reverb-size');
@@ -214,12 +214,12 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
       model.value = settings.model;
       workers.value = String(settings.workers);
       threads.value = String(globalThis.crossOriginIsolated ? settings.wasmThreads : 1);
+      speed.value = String(settings.speed);
     }
     format.value = settings.format;
     const voices = isKitten ? SPEECH_MODELS[settings.model].voices : REVERB_VOICES;
     voice.replaceChildren(...Object.entries(voices).map(([key, label]) => new Option(label, key)));
     voice.value = settings.voice;
-    speed.value = String(settings.speed);
     updateThreadAvailability();
   }
 
@@ -273,8 +273,8 @@ export function mountSpeechControls(root: HTMLElement, options: Options) {
     if (input === model || input === format || input === workers || input === threads) player.dispose();
     else player.stop();
     settings.format = format.value as SpeechFormat;
-    settings.speed = Number(speed.value);
     if (settings.engine === 'kitten') {
+      settings.speed = Number(speed.value);
       settings.model = model.value as SpeechModel;
       const voices = SPEECH_MODELS[settings.model].voices;
       settings.voice = Object.hasOwn(voices, voice.value) ? voice.value : Object.keys(voices)[0];

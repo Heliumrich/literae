@@ -115,12 +115,16 @@ test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres 
   const mode = page.getByRole('combobox', { name: 'Mode', exact: true });
   const voices = page.getByRole('combobox', { name: 'Voix', exact: true });
   const format = page.getByRole('combobox', { name: 'Format', exact: true });
+  const speed = page.getByRole('combobox', { name: 'Vitesse', exact: true });
   await expect(mode).toHaveValue('reverb');
+  await expect(speed).toBeHidden();
   await expect(format).toHaveValue('int4');
   await expect(voices.getByRole('option')).toHaveText(['Voix française masculine', 'Voix française féminine']);
   await expect(page.getByText('Réglages avancés', { exact: true })).toBeHidden();
   await voices.selectOption('fr_female_standard');
   await mode.selectOption('kitten');
+  await expect(speed).toHaveValue('0.8');
+  await speed.selectOption('1.2');
   await expect(format).toHaveValue('int8');
   await expect(voices).toHaveValue('julien');
   await page.reload();
@@ -128,7 +132,10 @@ test('un adaptateur WebGPU sélectionne Reverb et les réglages restent propres 
   await expect(mode).toHaveValue('kitten');
   await expect(mode.locator('option[value=reverb]')).toBeEnabled();
   await mode.selectOption('reverb');
+  await expect(speed).toBeHidden();
   await expect(voices).toHaveValue('fr_female_standard');
+  await mode.selectOption('kitten');
+  await expect(speed).toHaveValue('1.2');
   expect(assets).toEqual([]);
 });
 
@@ -172,9 +179,17 @@ test('sur mobile, le panneau audio reste accessible pendant le défilement', asy
 test.describe('journal après une erreur Reverb', () => {
   test.use({ serviceWorkers: 'block' });
   test('relance Reverb avec des segments plus courts après une perte WebGPU', async ({ page, context }) => {
-    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', {
-      value: { requestAdapter: async () => ({ info: { isFallbackAdapter: false } }) },
-    }));
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', {
+        value: { requestAdapter: async () => ({ info: { isFallbackAdapter: false } }) },
+      });
+      localStorage.setItem('literae-speech-settings', JSON.stringify({ engine: 'reverb', reverb: { speed: 1.5 } }));
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        document.documentElement.dataset.testAudioRate = String(this.playbackRate.value);
+        start.apply(this, args);
+      };
+    });
     const workers: string[] = [];
     await context.route('**/scriptorium/speech-worker-*.js', route => {
       workers.push(route.request().url());
@@ -191,6 +206,7 @@ test.describe('journal après une erreur Reverb', () => {
     await page.getByRole('button', { name: 'Activer l’écoute' }).click();
     await page.locator('.verse-speech').first().click();
     await expect(page.locator('[data-speech=status]')).toHaveText('Lecture en cours.');
+    await expect(page.locator('html')).toHaveAttribute('data-test-audio-rate', '1');
     expect(workers).toHaveLength(2);
     expect(workers.every(url => url.includes('speech-worker-reverb-'))).toBe(true);
     await expect(page.locator('[data-speech=journal]')).toHaveValue(/Reprise de Reverb après perte du GPU/);

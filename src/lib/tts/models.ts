@@ -27,7 +27,7 @@ export const REVERB_VOICES = {
   fr_male_standard: 'Voix française masculine',
   fr_female_standard: 'Voix française féminine',
 } as const;
-export type ReverbSettings = { engine: 'reverb'; voice: keyof typeof REVERB_VOICES; format: SpeechFormat; speed: number };
+export type ReverbSettings = { engine: 'reverb'; voice: keyof typeof REVERB_VOICES; format: SpeechFormat };
 export type SpeechSettings = KittenSettings | ReverbSettings;
 
 export function modelUrls({ model, format }: KittenSettings) {

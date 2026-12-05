@@ -227,8 +227,6 @@ export class SpeechPlayer {
         const { chunk, buffer } = recent[cursor];
         const source = this.source = context.createBufferSource();
         source.buffer = buffer;
-        const rate = settings.engine === 'reverb' ? Number((settings.speed + .2).toFixed(1)) : 1;
-        source.playbackRate.value = rate;
         source.connect(context.destination);
         const start = chunk.pauseBefore === undefined
           ? Math.max(context.currentTime + .01, lastEnd + .12)
@@ -262,7 +260,7 @@ export class SpeechPlayer {
           signal.addEventListener('abort', finish, { once: true });
         });
         source.start(start);
-        lastEnd = start + buffer.duration / rate;
+        lastEnd = start + buffer.duration;
         if (chunk.pauseBefore === undefined) announce();
         else {
           context.addEventListener('statechange', announceAtStart);
