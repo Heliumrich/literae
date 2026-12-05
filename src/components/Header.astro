@@ -155,10 +155,6 @@ const NAV = [
     if (location.hostname.endsWith("literae.ch")) {
       document.cookie = `${THEME_KEY}=${theme}; path=/; max-age=31536000; SameSite=Lax; domain=.literae.ch`;
     }
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute(
-      "content",
-      theme === "dark" ? "#12100e" : "#f1eadc",
-    );
     renderThemeButton();
   }
 

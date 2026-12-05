@@ -43,6 +43,24 @@ const preconnectOrigin = assetUrl && /^https?:$/.test(assetUrl.protocol) && asse
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f1eadc" />
+    <script is:inline>
+      {
+        let theme;
+        try { theme = localStorage.getItem("scriptorium-theme"); } catch {}
+        if (theme !== "dark" && theme !== "light") {
+          try { theme = document.cookie.match(/(?:^|;\s*)scriptorium-theme=(dark|light)(?:;|$)/)?.[1]; } catch {}
+        }
+        if (theme === "dark") {
+          document.documentElement.dataset.theme = "dark";
+          document.querySelector('meta[name="theme-color"]').content = "#12100e";
+        }
+      }
+    </script>
+    <style is:inline>
+      html { color-scheme: light; background-color: var(--bg, #f1eadc); }
+      html[data-theme="dark"] { color-scheme: dark; background-color: var(--bg, #12100e); }
+    </style>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -54,20 +72,9 @@ const preconnectOrigin = assetUrl && /^https?:$/.test(assetUrl.protocol) && asse
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="theme-color" content="#f1eadc" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <slot name="head" />
     {preconnectOrigin && <link rel="preconnect" href={preconnectOrigin} crossorigin={preconnectFetch ? 'anonymous' : undefined} />}
-    <script is:inline>
-      try {
-        var t = localStorage.getItem("scriptorium-theme");
-        if (!t) {
-          var m = document.cookie.match(/(?:^|; )scriptorium-theme=([^;]*)/);
-          t = m ? decodeURIComponent(m[1]) : "light";
-        }
-        document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
-      } catch (e) {}
-    </script>
   </head>
   <body class="antialiased">
     <a class="skip-link" href="#main-content">Aller au contenu</a>
