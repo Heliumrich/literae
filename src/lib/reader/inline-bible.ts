@@ -12,7 +12,7 @@ export function inlineBibleReferences(doc: Document, context: NoteBibleContext) 
  * EPUB.js' automatic CFI mapping does not consistently honour ignoreClass, so
  * wrapping citations in <a> would invalidate existing and newly saved bookmarks.
  */
-export function inlineBibleLinks(doc: Document, context: NoteBibleContext, open: (ref: NoteBibleReference, link: HTMLAnchorElement) => void, hover?: (event: PointerEvent, ref: NoteBibleReference, link: HTMLAnchorElement) => void, leave?: () => void) {
+export function inlineBibleLinks(doc: Document, context: NoteBibleContext, open: (ref: NoteBibleReference, link: HTMLAnchorElement) => void, hover: (event: PointerEvent, ref: NoteBibleReference, link: HTMLAnchorElement) => void, leave: () => void, observe: (ref: NoteBibleReference, link: HTMLAnchorElement) => void) {
   const { references } = inlineBibleReferences(doc, context);
   const entries = references.map(ref => ({ ref, links: [] as HTMLAnchorElement[] }));
   const layer = doc.createElement('div');
@@ -39,10 +39,11 @@ export function inlineBibleLinks(doc: Document, context: NoteBibleContext, open:
             link.dataset.reference = entry.ref.label;
             link.tabIndex = index === 0 ? 0 : -1;
             link.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); open(entry.ref, link); }, true);
-            link.addEventListener('pointerenter', event => hover?.(event, entry.ref, link));
-            link.addEventListener('pointermove', event => hover?.(event, entry.ref, link));
-            link.addEventListener('pointerleave', () => leave?.());
+            link.addEventListener('pointerenter', event => hover(event, entry.ref, link));
+            link.addEventListener('pointermove', event => hover(event, entry.ref, link));
+            link.addEventListener('pointerleave', leave);
             layer.append(link); entry.links.push(link);
+            observe(entry.ref, link);
           }
           link.style.cssText = `position:absolute;display:block;box-sizing:border-box;pointer-events:auto;background:transparent;border-bottom:1px solid currentColor;text-decoration:none;left:${rect.left + doc.defaultView!.scrollX}px;top:${rect.top + doc.defaultView!.scrollY}px;width:${rect.width}px;height:${rect.height}px;`;
         });

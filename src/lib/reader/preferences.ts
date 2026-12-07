@@ -65,6 +65,7 @@ export function readerCss(settings: ReaderSettings, dark: boolean, origin: strin
     html body a.literae-noteref * { font-size: 1em !important; line-height: inherit !important; vertical-align: baseline !important; }
     @media (any-hover: hover) and (any-pointer: fine) {
       a.literae-noteref, a.reader-inline-bible { position: relative; }
+      a[aria-busy="true"] { cursor: progress; opacity: .65; }
       a.literae-noteref::after, a.reader-inline-bible::after { content: ''; position: absolute; inset: -4px; }
     }
     ::selection { background: ${palette.link}; color: ${palette.bg}; }

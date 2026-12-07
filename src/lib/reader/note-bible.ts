@@ -1,121 +1,66 @@
 import { bookTitle } from '../bible-ref';
 import { findNoteBibleReferences, isBibleReferenceOnly, type NoteBibleReference, type NoteBibleContext } from './bible-references';
-
-import { bibleTargets, type BibleTarget } from './bible-concordance';
+import { bibleTargets } from './bible-concordance';
 import { catholicBibleBookTitle, biblePassageLocation } from './bible-heading';
 import { referenceText, referenceRange, removeNotePrefix } from './reference-dom';
+import { BiblePassages, inTarget } from './bible-passages';
+import type { BiblePrefetch } from './bible-prefetch';
 
-type Verse = { chapter: number; verse: number; text: string };
-type Passage = { code: string; name: string; verses: Verse[] };
-const inTarget = (verse: Verse, target: BibleTarget) => verse.chapter === target.chapter &&
-  (!target.ranges.length || target.ranges.some(range => verse.verse >= range.first && verse.verse <= range.last));
-
-/** On-demand comparator passages, independent of EPUB note preloading and CFI. */
 export class NoteBible {
-  private controller = new AbortController();
-  private cache = new Map<string, Passage>();
-  private pending = new Map<string, Promise<Passage>>();
   private generation = 0;
-  constructor(private context: NoteBibleContext = {}) {}
+  private watched = new Set<Element>();
+  constructor(private context: NoteBibleContext, private passages: BiblePassages, private prefetch: BiblePrefetch) {}
   setContext(context: NoteBibleContext) { this.context = context; }
 
   reset() {
     this.generation++;
-    this.controller.abort();
-    this.controller = new AbortController();
-    this.pending.clear();
-  }
-  destroy() { this.reset(); this.cache.clear(); }
-
-  private url(ref: BibleTarget, code: string, range?: { first: number; last: number }) {
-    // Stable translation code, never an ID that can change between DB releases.
-    const params = new URLSearchParams({ book: ref.book!, chapter: String(ref.chapter), translation: code });
-    if (range) {
-      params.set('verse', String(range.first));
-      if (range.last !== range.first) params.set('verseEnd', String(range.last));
-    }
-    return `/api/bible/verses?${params}`;
+    for (const element of this.watched) this.prefetch.forget(element);
+    this.watched.clear();
   }
 
-  private async fetchVerses(url: string): Promise<Passage> {
-    const cached = this.cache.get(url);
-    if (cached) return cached;
-    const pending = this.pending.get(url);
-    if (pending) return pending;
-    const generation = this.generation;
-    const task = (async () => {
-      const response = await fetch(url, { signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(15000)]) });
-      if (!response.ok) throw new Error('Passage indisponible');
-      const data = await response.json();
-      const code = new URL(url, location.origin).searchParams.get('translation');
-      const result = data.results?.find((result: { code: string }) => result.code === code);
-      if (!Array.isArray(result?.verses) || !result.verses.length || !result.verses.every((verse: Verse) =>
-        Number.isInteger(verse.verse) && typeof verse.text === 'string')) throw new Error('Passage absent de la traduction');
-      const passage: Passage = { code: result.code, name: result.name, verses: result.verses.map((v: Verse) => ({ ...v, chapter: data.chapter })) };
-      if (generation === this.generation) {
-        this.cache.set(url, passage);
-        if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value!);
-      }
-      return passage;
-    })();
-    this.pending.set(url, task);
-    try { return await task; }
-    finally { if (this.pending.get(url) === task) this.pending.delete(url); }
+  private watch(element: Element, ref: NoteBibleReference, context: NoteBibleContext, chapter = false) {
+    this.watched.add(element);
+    this.prefetch.watch(element, () => this.passages.preload(ref, context, chapter), chapter);
   }
 
-  private async passage(ref: NoteBibleReference, whole: boolean): Promise<Passage> {
-    const targets = bibleTargets(ref);
-    const preferred = this.context.translation || 'FIL';
-    const generation = this.generation, signal = this.controller.signal;
-    for (const code of [...new Set([preferred, 'FIL'])]) {
-      try {
-        const parts = await Promise.all(targets.map(async target => {
-          const chapterUrl = this.url(target, code);
-          const chapter = this.cache.get(chapterUrl);
-          const parts = whole || !target.ranges.length ? [await this.fetchVerses(chapterUrl)]
-            : chapter ? [chapter] : await Promise.all(target.ranges.map(range => this.fetchVerses(this.url(target, code, range))));
-          const verses = [...new Map(parts.flatMap(p => p.verses).filter(v => whole || inTarget(v, target)).map(v => [v.verse, v])).values()]
-            .sort((a, b) => a.verse - b.verse);
-          for (const range of target.ranges) for (let v = range.first; v <= range.last; v++)
-            if (!verses.some(row => row.verse === v)) throw new Error('Verset absent');
-          return { code, name: parts[0].name, verses };
-        }));
-        return { code, name: parts[0].name, verses: parts.flatMap(p => p.verses) };
-      } catch (error) {
-        if (code === 'FIL' || signal.aborted || generation !== this.generation) throw error;
-      }
-    }
-    throw new Error('Passage indisponible');
-  }
-
-  enhance(body: HTMLElement, single?: NoteBibleReference, preview = false) {
+  private references(body: HTMLElement, context: NoteBibleContext, single?: NoteBibleReference) {
     if (!single) {
       const map = referenceText(body);
-      if (this.context.noteHeadings === 'glaire') {
-        const first = findNoteBibleReferences(map.text, this.context)[0];
+      if (context.noteHeadings === 'glaire') {
+        const first = findNoteBibleReferences(map.text, context)[0];
         const colon = first && map.text.slice(first.end).match(/^\s*:\s*/);
         if (first && !map.text.slice(0, first.start).trim() && colon)
           removeNotePrefix(body, first.end + colon[0].length);
-      } else if (this.context.noteHeadings === 'crampon') {
+      } else if (context.noteHeadings === 'crampon') {
         const prefix = map.text.match(/^\s*(?:[IVXLCDM]+[.,]\s*)?\d+(?:[-–]\d+)?\.\s+/);
         if (prefix) removeNotePrefix(body, prefix[0].length);
       }
     }
     const map = referenceText(body), { text, nodes } = map;
-    const refs = single ? [{ ...single, start: nodes[0].start, end: nodes[0].start + single.label.length }] : findNoteBibleReferences(text, this.context);
+    const refs = single ? [{ ...single, start: nodes[0].start, end: nodes[0].start + single.label.length }] : findNoteBibleReferences(text, context);
+    const linked = (ref: NoteBibleReference) => nodes.some(n => n.start < ref.end && n.end > ref.start && n.node.parentElement?.closest('a[href]'));
+    const automatic = isBibleReferenceOnly(text, refs) && refs.every(ref => referenceRange(map, ref.start, ref.end) && !linked(ref));
+    return { map, refs, automatic, linked };
+  }
+
+  async preloadNote(body: HTMLElement, context: NoteBibleContext) {
+    const { refs, automatic } = this.references(body, context);
+    if (automatic) for (const ref of refs.slice(0, 3)) await this.passages.preload(ref, context);
+  }
+
+  async enhance(body: HTMLElement, single?: NoteBibleReference, preview = false, scrollBody = body) {
+    const context = this.context;
+    const { map, refs, automatic, linked } = this.references(body, context, single);
     const generation = this.generation;
-    // Only replace the source when every citation can actually be displayed.
-    const automatic = isBibleReferenceOnly(text, refs) && refs.every(ref =>
-      referenceRange(map, ref.start, ref.end) && !nodes.some(n => n.start < ref.end && n.end > ref.start && n.node.parentElement?.closest('a[href]')));
     const panels = document.createElement('div');
     panels.className = 'reader-bible-passages';
-    const activate: (() => void)[] = [];
+    const activate: (() => Promise<void>)[] = [];
     // Reverse replacement keeps offsets valid, including several refs in one node.
     for (const [index, ref] of [...refs.entries()].reverse()) {
       const range = referenceRange(map, ref.start, ref.end);
       if (!range) continue;
       // Never nest an interactive reference inside an existing EPUB hyperlink.
-      if (nodes.some(n => n.start < ref.end && n.end > ref.start && n.node.parentElement?.closest('a[href]'))) continue;
+      if (linked(ref)) continue;
       const button = document.createElement(ref.book ? 'button' : 'span');
       button.textContent = ref.label;
       range.deleteContents(); range.insertNode(button);
@@ -139,32 +84,38 @@ export class NoteBible {
       jump.textContent = 'Aller au passage cité'; jump.hidden = true;
       panel.append(heading, coordinates, edition, ...(preview ? [] : [jump]), content, status, ...(preview ? [] : [action]));
       panels.prepend(panel);
-      let started = false, sequence = 0, wholeChapter = false, jumpAfterLoad = false;
+      let initial: Promise<void> | undefined, loading = false, wholeChapter = false;
       const scrollToReference = () => {
         const cited = content.querySelector<HTMLElement>('.reader-bible-cited');
-        const target = cited || panel, style = getComputedStyle(body);
-        const top = body.scrollTop + target.getBoundingClientRect().top - body.getBoundingClientRect().top
+        const target = cited || panel, style = getComputedStyle(scrollBody);
+        const top = scrollBody.scrollTop + target.getBoundingClientRect().top - scrollBody.getBoundingClientRect().top
           - parseFloat(style.paddingTop);
         // A citation near the chapter's end needs enough trailing room to reach
         // the top. A short chapter may grow the modal up to its CSS max-height.
         const padding = style.boxSizing === 'content-box' ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 0;
-        const height = Math.max(body.clientHeight, (parseFloat(style.maxHeight) || 0) + padding);
-        const missing = top - (body.scrollHeight - height);
+        const height = Math.max(scrollBody.clientHeight, (parseFloat(style.maxHeight) || 0) + padding);
+        const missing = top - (scrollBody.scrollHeight - height);
         if (cited && missing > 0) panel.style.paddingBottom = `${parseFloat(getComputedStyle(panel).paddingBottom) + Math.ceil(missing)}px`;
         // Scroll only the modal, leaving the book and its bookmark untouched.
-        body.scrollTop = top;
+        scrollBody.scrollTop = top;
       };
-      const show = async (whole: boolean) => {
-        const current = ++sequence;
-        wholeChapter = whole; jumpAfterLoad = false; panel.style.paddingBottom = '';
-        coordinates.textContent = biblePassageLocation(targets, whole);
+      const show = async (whole: boolean, switching = false) => {
+        if (loading || generation !== this.generation) return;
+        if (whole) this.prefetch.forget(panel);
+        loading = true;
+        panel.setAttribute('aria-busy', 'true');
+        action.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-busy', 'true');
+        status.classList.add('sr-only');
         status.textContent = whole ? 'Chapitre en cours de chargement…' : 'Verset en cours de chargement…';
-        panel.setAttribute('aria-busy', 'true'); action.hidden = true; jump.hidden = true;
         try {
-          const passage = await this.passage(ref, whole);
+          const passage = await this.passages.load(targets, whole, context);
+          if (generation !== this.generation) return;
           const verses = passage.verses;
-          if (generation !== this.generation || current !== sequence) return;
-          edition.textContent = passage.name + (passage.code === 'FIL' && this.context.translation && this.context.translation !== 'FIL' ? ' (traduction de secours)' : '');
+          wholeChapter = whole;
+          panel.style.paddingBottom = '';
+          coordinates.textContent = biblePassageLocation(targets, whole);
+          edition.textContent = passage.name + (passage.code === 'FIL' && context.translation && context.translation !== 'FIL' ? ' (traduction de secours)' : '');
           if (ref.numbering === 'hebrew') edition.textContent += ` · Correspondance : ${bookTitle(ref.book!)} ${targets.map(t => `${t.chapter}${t.ranges.length ? ':' + t.ranges.map(r => r.first === r.last ? r.first : `${r.first}–${r.last}`).join(', ') : ''}`).join(' ; ')}`;
           const chapterView = whole || !ref.ranges.length;
           content.replaceChildren(...verses.map((verse, index) => {
@@ -182,27 +133,35 @@ export class NoteBible {
           status.textContent = '';
           jump.hidden = !automatic || !whole || !ref.ranges.length;
           action.textContent = whole ? 'Revenir au passage cité' : targets.length > 1 ? 'Lire les chapitres entiers' : 'Lire le chapitre entier';
-          action.onclick = () => { content.replaceChildren(); body.scrollTop = 0; void show(!whole); };
+          action.onclick = () => { void show(!whole, true); };
+          if (switching) scrollBody.scrollTop = 0;
         } catch {
-          if (generation !== this.generation || current !== sequence) return;
+          if (generation !== this.generation) return;
+          status.classList.remove('sr-only');
           status.textContent = 'Ce passage n’est pas disponible. Vérifiez votre connexion ou la référence de l’édition.';
-          action.textContent = 'Réessayer'; action.onclick = () => { void show(whole); };
-        }
-        if (generation === this.generation && current === sequence) {
-          panel.setAttribute('aria-busy', 'false'); action.hidden = !ref.ranges.length && !status.textContent;
-          if (jumpAfterLoad) scrollToReference();
+          action.textContent = 'Réessayer'; action.onclick = () => { void show(whole, switching); };
+        } finally {
+          if (generation === this.generation) {
+            loading = false;
+            panel.setAttribute('aria-busy', 'false');
+            action.removeAttribute('aria-busy');
+            button.removeAttribute('aria-busy');
+            action.hidden = !ref.ranges.length && status.classList.contains('sr-only');
+            if (!preview && ref.ranges.length && !wholeChapter && !status.textContent) this.watch(panel, ref, context, true);
+          }
         }
       };
       jump.onclick = scrollToReference;
-      const open = () => {
-        panel.hidden = false; button.setAttribute('aria-expanded', 'true');
-        if (!started) { started = true; void show(false); }
+      const open = () => initial ??= show(false).then(() => {
+        if (generation !== this.generation) return;
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+      });
+      button.onclick = async () => {
+        await open();
+        if (generation === this.generation) scrollToReference();
       };
-      button.onclick = () => {
-        open();
-        jumpAfterLoad = wholeChapter;
-        scrollToReference();
-      };
+      if (!automatic) this.watch(button, ref, context);
       activate.unshift(open);
     }
     if (panels.childElementCount) {
@@ -211,6 +170,6 @@ export class NoteBible {
         body.replaceChildren(panels);
       } else body.append(panels);
     }
-    if (automatic) for (const open of activate) open();
+    if (automatic) await Promise.all(activate.map(open => open()));
   }
 }

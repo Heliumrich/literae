@@ -1,5 +1,7 @@
 import { artworkBibleContext, findArtworkBibleReferences } from './artwork-bible-references';
 import { NoteBible } from './note-bible';
+import { BiblePassages } from './bible-passages';
+import { BiblePrefetch } from './bible-prefetch';
 import { NotePreview } from './note-preview';
 import { referenceRange, referenceText } from './reference-dom';
 
@@ -10,12 +12,15 @@ export function initArtworkBible(notice: HTMLElement, dialog: HTMLDialogElement)
   const references = findArtworkBibleReferences(map.text).filter(ref => !isProtected(ref.start, ref.end));
   if (!references.length) return;
 
-  const bible = new NoteBible(artworkBibleContext);
-  const previewBible = new NoteBible(artworkBibleContext);
-  const preview = new NotePreview(notice, () => previewBible.reset(), 'Aperçu du passage biblique', 'Chargement du passage…');
+  const passages = new BiblePassages();
+  const prefetch = new BiblePrefetch();
+  const bible = new NoteBible(artworkBibleContext, passages, prefetch);
+  const previewBible = new NoteBible(artworkBibleContext, passages, prefetch);
+  const preview = new NotePreview(notice, () => previewBible.reset(), 'Aperçu du passage biblique');
   const title = dialog.querySelector<HTMLElement>('[data-reader="note-title"]')!;
   const body = dialog.querySelector<HTMLElement>('[data-reader="note-body"]')!;
   let origin: HTMLButtonElement | null = null;
+  let opening = 0;
 
   dialog.querySelector('button')!.onclick = () => dialog.close();
   dialog.onclick = event => {
@@ -42,14 +47,21 @@ export function initArtworkBible(notice: HTMLElement, dialog: HTMLDialogElement)
     button.textContent = ref.label;
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-controls', dialog.id);
-    button.onclick = () => {
+    button.onclick = async () => {
+      if (button.hasAttribute('aria-busy')) return;
+      const sequence = ++opening;
       preview.close();
       bible.reset();
-      origin = button;
+      button.setAttribute('aria-busy', 'true');
       title.textContent = ref.label;
-      body.textContent = ref.label;
+      const draft = document.createElement('div');
+      draft.textContent = ref.label;
+      try { await bible.enhance(draft, ref, false, body); }
+      finally { button.removeAttribute('aria-busy'); }
+      if (opening !== sequence || !button.isConnected) return;
+      origin = button;
+      body.replaceChildren(...draft.childNodes);
       dialog.showModal();
-      bible.enhance(body, ref);
       body.scrollTop = 0;
     };
     button.onpointerenter = event => {
@@ -57,7 +69,7 @@ export function initArtworkBible(notice: HTMLElement, dialog: HTMLDialogElement)
       preview.enter(event, button, target => {
         target.textContent = ref.label;
         // For a chapter span the preview shows the first chapter.
-        previewBible.enhance(target, { ...ref, chapterEnd: undefined }, true);
+        return previewBible.enhance(target, { ...ref, chapterEnd: undefined }, true);
       });
     };
     button.onpointerleave = () => preview.leave();
@@ -66,5 +78,6 @@ export function initArtworkBible(notice: HTMLElement, dialog: HTMLDialogElement)
     citation.append(prefix, button, suffix);
     range.deleteContents();
     range.insertNode(citation);
+    prefetch.watch(button, () => passages.preload(ref, artworkBibleContext));
   }
 }

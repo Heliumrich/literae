@@ -5,7 +5,7 @@ export class NotePreview {
   private exit = 0;
   private generation = 0;
   private anchor: HTMLElement | null = null;
-  constructor(root: HTMLElement, private cancel: () => void, label = 'Aperçu de la note', private loading = 'Chargement de la note…') {
+  constructor(root: HTMLElement, private cancel: () => void, label = 'Aperçu de la note') {
     this.element.className = 'reader-note-preview reader-note-body';
     this.element.setAttribute('popover', 'manual');
     this.element.setAttribute('role', 'region');
@@ -31,9 +31,12 @@ export class NotePreview {
     this.close();
     this.anchor = anchor;
     const generation = this.generation;
-    this.timer = window.setTimeout(() => {
+    const current = () => generation === this.generation;
+    this.timer = window.setTimeout(async () => {
       if (!anchor.isConnected) return this.close();
-      this.element.textContent = this.loading;
+      try { await render(this.element, current); }
+      catch { if (current()) this.element.textContent = 'Ouvrez la note pour réessayer.'; }
+      if (!current() || !anchor.isConnected) return;
       this.element.showPopover();
       const rect = anchor.getBoundingClientRect();
       const frame = anchor.ownerDocument.defaultView?.frameElement?.getBoundingClientRect();
@@ -45,7 +48,6 @@ export class NotePreview {
       this.element.style.left = `${Math.max(8, Math.min(left - 6, window.innerWidth - this.element.offsetWidth - 8))}px`;
       this.element.style.top = below ? `${bottom - 2}px` : 'auto';
       this.element.style.bottom = below ? 'auto' : `${window.innerHeight - top - 2}px`;
-      void render(this.element, () => generation === this.generation);
     }, 250);
   }
   leave() { clearTimeout(this.exit); this.exit = window.setTimeout(() => this.close(), 220); }

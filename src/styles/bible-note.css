@@ -14,6 +14,7 @@
 .artwork-bible-citation { white-space: nowrap; }
 .reader-bible-reference, .reader-bible-jump { display: inline; padding: .1em 0; border: 0; background: transparent; color: var(--accent); font: inherit; text-align: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .reader-bible-reference:focus-visible, .reader-bible-jump:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.reader-bible-reference[aria-busy="true"], .reader-bible-passage > .reader-button[aria-busy="true"] { cursor: progress; opacity: .65; }
 .reader-bible-passages { margin-top: 1rem; }
 .reader-bible-passage { padding-top: 1rem; border-top: 1px solid var(--border); }
 .reader-bible-passage + .reader-bible-passage { margin-top: 1rem; }

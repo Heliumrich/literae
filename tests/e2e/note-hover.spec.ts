@@ -57,16 +57,40 @@ for (const theme of ['light','dark']) test('aperçu souris, passage vers le pann
   await expect(page.getByRole('dialog')).toContainText('Bible Fillion');
   await page.getByRole('button', { name: 'Fermer la note' }).click();
 });
-test('commentaire long défilable, sans requête biblique avant une référence', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 500 });
+test('note biblique préparée à la visibilité, partagée entre survol et clic', async ({ page, context }) => {
+  const release = Promise.withResolvers<void>();
   const requests: string[] = [];
-  page.on('request', r => { if (r.url().includes('/api/bible/verses?')) requests.push(r.url()); });
+  await context.route(MAIN + '/api/bible/verses?**', async route => {
+    const url = new URL(route.request().url());
+    const { searchParams } = url;
+    if (searchParams.get('book') === 'REV' && searchParams.get('chapter') === '22' && searchParams.has('verse')) {
+      requests.push(searchParams.get('verse')!);
+      await release.promise;
+    }
+    await route.fulfill({ response: await route.fetch({ url: LOCAL + url.pathname + url.search }) });
+  });
+  try {
+    const link = await prepare(page, samples[0]);
+    await expect.poll(() => [...requests].sort()).toEqual(['17', '20']);
+    await link.hover();
+    await page.waitForTimeout(300);
+    const preview = page.getByRole('region', { name: 'Aperçu de la note' });
+    await expect(preview).toBeHidden();
+    release.resolve();
+    await expect(preview.locator('[data-verse]')).toHaveCount(2);
+    await link.click();
+    await expect(page.getByRole('dialog').locator('[data-verse]')).toHaveCount(2);
+    expect([...requests].sort()).toEqual(['17', '20']);
+  } finally { release.resolve(); }
+});
+test('commentaire long défilable avec références ouvertes au clic', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
   const book = samples.find(b => b.title.includes('Crampon'))!;
   const link = await prepare(page, { ...book, examples: [{ ...book.examples[0], ...reported[1].examples![1] }] });
   await link.hover();
   const preview = page.getByRole('region', { name: 'Aperçu de la note' });
   await expect(preview).toContainText('Les versets 1-18');
-  expect(requests).toEqual([]);
+  await expect(preview.locator('.reader-bible-passage:not([hidden])')).toHaveCount(0);
   await preview.hover();
   await preview.locator('.reader-bible-reference').first().click();
   await expect(preview).toContainText('Bible Crampon');
@@ -88,6 +112,8 @@ test.describe('mobile : clic seul', () => {
   });
 });
 test('citation dans le texte et aperçu en plein écran', async ({ page }) => {
+  const requested: URL[] = [];
+  page.on('request', request => { if (request.url().includes('/api/bible/verses?')) requested.push(new URL(request.url())); });
   const { items } = await (await page.request.get(LOCAL + '/scriptorium/bibliotheque.json')).json();
   await page.goto(items.find((b: {id: string}) => b.id === 'a758f0c9-c999-4d8a-ae1d-42f8a7c66c92').href);
   await expect(page.locator('[data-reader="viewport"]')).toHaveAttribute('aria-busy', 'false', {timeout:30000});
@@ -105,7 +131,9 @@ test('citation dans le texte et aperçu en plein écran', async ({ page }) => {
     }
     return false;
   }, { timeout: 20000 }).toBe(true);
-  await link!.scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await link!.hover();
+  await link!.scrollIntoViewIfNeeded();
+  await expect.poll(() => requested.some(({ searchParams }) => searchParams.get('book') === 'PRO' && searchParams.get('chapter') === '6' && searchParams.get('verse') === '26')).toBe(true);
+  await link!.hover();
   const preview = page.getByRole('region', {name:'Aperçu de la note'});
   await expect(preview).toBeVisible();
   await expect(preview).toContainText('Livre des Proverbes');
