@@ -34,6 +34,8 @@ Saisir ` *` à la fin de `title_french`. Le code choisit le premier titre rensei
 
 Pour chaque personnalité citée dont la fiche est publiée, écrire un lien Markdown vers sa page `/personnalites/` sur Literae. Présenter les sources externes dans la conversation.
 
+Vérifier chaque passage dans la Bible Fillion du comparateur et utiliser exclusivement ses numéros de chapitres et de versets, selon la Vulgate. Saisir les références en texte simple sous la forme `Jean 3:17-21`, `1 Cor 13:4-7` ou `Ps 90:11`. Répéter le nom du livre pour chaque passage d’une série. Quand la source donne deux numérotations, retenir uniquement celle de la Bible Fillion.
+
 Lire quatre ou cinq notices publiées pour guider la rédaction. Écrire une notice brève, historique et artistique, en français soutenu et solennel, avec la retenue du Grand Siècle. Chercher un fait éclairant parmi la commande, le premier lieu d’exposition, l’usage liturgique ou privé, le contexte de production, la provenance ou la place de l’œuvre dans le parcours du peintre.
 
 Retenir les éléments visuels qui ont un sens historique, artistique ou iconographique. Une inscription, un attribut ou un choix de technique peut éclairer le sujet, la dévotion ou la manière de l’artiste. Laisser à l’image les détails immédiatement visibles comme la posture des figures ou leur emplacement.

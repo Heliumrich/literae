@@ -5,11 +5,11 @@ export class NotePreview {
   private exit = 0;
   private generation = 0;
   private anchor: HTMLElement | null = null;
-  constructor(root: HTMLElement, private cancel: () => void) {
+  constructor(root: HTMLElement, private cancel: () => void, label = 'Aperçu de la note', private loading = 'Chargement de la note…') {
     this.element.className = 'reader-note-preview reader-note-body';
     this.element.setAttribute('popover', 'manual');
     this.element.setAttribute('role', 'region');
-    this.element.setAttribute('aria-label', 'Aperçu de la note');
+    this.element.setAttribute('aria-label', label);
     if (typeof this.element.showPopover !== 'function') this.element.hidden = true;
     root.append(this.element);
     this.element.addEventListener('pointerenter', () => clearTimeout(this.exit));
@@ -33,7 +33,7 @@ export class NotePreview {
     const generation = this.generation;
     this.timer = window.setTimeout(() => {
       if (!anchor.isConnected) return this.close();
-      this.element.textContent = 'Chargement de la note…';
+      this.element.textContent = this.loading;
       this.element.showPopover();
       const rect = anchor.getBoundingClientRect();
       const frame = anchor.ownerDocument.defaultView?.frameElement?.getBoundingClientRect();

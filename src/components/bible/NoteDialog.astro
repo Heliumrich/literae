@@ -1,0 +1,17 @@
+---
+import '../../styles/bible-note.css';
+
+interface Props {
+  titleId: string;
+  title: string;
+  closeLabel: string;
+}
+const { titleId, title, closeLabel } = Astro.props;
+---
+<dialog id={`${titleId}-dialog`} class="reader-note-dialog" data-reader="note-dialog" aria-labelledby={titleId}>
+  <header>
+    <h2 id={titleId} data-reader="note-title">{title}</h2>
+    <button type="button" class="reader-button" aria-label={closeLabel} autofocus>Fermer ×</button>
+  </header>
+  <div class="reader-note-body" data-reader="note-body" aria-live="polite"></div>
+</dialog>

@@ -1,20 +1,21 @@
 import { test, expect, devices, type Page } from '@playwright/test';
 import reported from '../fixtures/bible-citation-cases.json' with { type: 'json' };
 import samples from '../fixtures/scripture-notes.json' with { type: 'json' };
-import { chooseChapterHref } from './reader-helpers';
+import { chooseChapterHref, servePreparedEpubs } from './reader-helpers';
 const MAIN = 'https://literae.ch', LOCAL = 'http://127.0.0.1:4322';
-test.use({ ...devices['Desktop Chrome'], baseURL: MAIN, ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
+test.use({ ...devices['Desktop Chrome'], baseURL: MAIN, ignoreHTTPSErrors: !!process.env.HTTPS_PROXY, ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
 test.beforeEach(async ({ context }) => {
   await context.route(MAIN + '/**', async route => {
     const url = new URL(route.request().url());
     await route.fulfill({ response: await route.fetch({ url: LOCAL + url.pathname + url.search }) });
   });
+  await servePreparedEpubs(context, MAIN);
 });
 test.afterEach(async ({ context }) => { await context.unrouteAll({ behavior: 'wait' }); });
 async function prepare(page: Page, book: typeof samples[number]) {
   const { items } = await (await page.request.get(LOCAL + '/scriptorium/bibliotheque.json')).json();
   await page.goto(items.find((b: {id: string}) => b.id === book.bookId).href);
-  await expect(page.locator('[data-reader="viewport"]')).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
+  await expect(page.locator('[data-reader="toc-toggle"]')).toHaveAttribute('aria-disabled', 'false', { timeout: 30000 });
   const sample = book.examples[0];
   const href = await page.locator('[data-reader="toc-link"]').evaluateAll((links, path) =>
     links.map(link => (link as HTMLElement).dataset.href!).find(href => href.split('#')[0] === path), sample.path);

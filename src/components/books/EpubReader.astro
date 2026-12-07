@@ -1,6 +1,7 @@
 ---
 import type { BookEdition } from '../../lib/books';
 import { READER_FONTS } from '../../lib/reader/preferences';
+import NoteDialog from '../bible/NoteDialog.astro';
 import '../../styles/reader.css';
 import '../../styles/speech.css';
 interface Props { bookId: string; title: string; editions: BookEdition[]; }
@@ -40,10 +41,7 @@ const { bookId, title, editions } = Astro.props;
     <p data-reader="progress" aria-live="off">0 %</p>
     <button type="button" class="reader-button" data-reader="next" disabled>Suivant →</button>
   </div>
-  <dialog class="reader-note-dialog" data-reader="note-dialog" aria-labelledby="reader-note-title">
-    <header><h2 id="reader-note-title" data-reader="note-title">Note</h2><button type="button" class="reader-button" aria-label="Fermer la note" autofocus>Fermer ×</button></header>
-    <div class="reader-note-body" data-reader="note-body" aria-live="polite"></div>
-  </dialog>
+  <NoteDialog titleId="reader-note-title" title="Note" closeLabel="Fermer la note" />
   <noscript><p>Activez JavaScript pour lire cet EPUB dans le navigateur.</p></noscript>
   <p class="reader-download"><a data-reader="download" href={editions[0].downloadUrl} download>Télécharger l’EPUB</a></p>
 </section>

@@ -1,18 +1,19 @@
 /** Historical French/Latin citations in notes. Source EPUBs are never rewritten. */
 export type VerseRange = { first: number; last: number };
 export type NoteBibleReference = {
-  start: number; end: number; book: string | null; chapter: number;
+  start: number; end: number; book: string | null; chapter: number; chapterEnd?: number;
   ranges: VerseRange[]; label: string; numbering?: 'hebrew' | 'vulgate';
 };
 export type NoteBibleContext = {
   translation?: string; psalms?: 'hebrew' | 'vulgate'; modernKings?: boolean;
   noteHeadings?: 'crampon' | 'glaire';
+  modernNotation?: boolean;
 };
 
 // Keep this vocabulary separate from the comparator's free-form search. In
 // particular, Regum I–IV means Samuel I–II / Kings I–II, not modern Kings I–IV.
 const BOOKS: [string, string, string][] = [
-  ['GEN', 'Gen.', 'gen|genes|genèse|genese|genesis'],
+  ['GEN', 'Gen.', 'gen|gn|genes|genèse|genese|genesis'],
   ['EXO', 'Ex.', 'ex|exod|exode|exodus'],
   ['LEV', 'Lév.', 'lev|lév|levit|lévit|lévitique|levitique|lv'],
   ['NUM', 'Nb', 'num|numb|nombr|nombres|nb'],
@@ -49,8 +50,8 @@ const BOOKS: [string, string, string][] = [
   ['MAT', 'Mt', 'mat|matt|matth|matthieu|mt'], ['MRK', 'Mc', 'marc|mc'],
   ['LUK', 'Lc', 'luc|lc'], ['JHN', 'Jn', 'joan|joann|jean|jn'],
   ['ACT', 'Ac', 'act|actes|ac'], ['ROM', 'Rm', 'rom|romains|rm|ro'],
-  ['1CO', '1 Cor.', '1 cor|1 corinth|1 corinthiens'],
-  ['2CO', '2 Cor.', '2 cor|2 corinth|2 corinthiens'],
+  ['1CO', '1 Cor.', '1 co|1 cor|1 corinth|1 corinthiens'],
+  ['2CO', '2 Cor.', '2 co|2 cor|2 corinth|2 corinthiens'],
   ['GAL', 'Ga', 'gal|galat|galates|ga'],
   ['EPH', 'Éph.', 'eph|éph|ephes|éphés|éphésiens|ephesiens'],
   ['PHP', 'Ph', 'phil|philip|philipp|philippiens|ph'], ['COL', 'Col.', 'col|coloss|colossiens'],
@@ -90,11 +91,25 @@ for (const [book, label, list] of BOOKS) for (const alias of [...list.split('|')
 }
 const numeral = '(?:[0-9]+|[ivxlcdm]+)';
 const range = '\\d+(?:\\s*[-–]\\s*\\d+)?';
-const verses = `${range}(?:\\s*(?:,\\s*(?:et\\s+)?|et\\s+|&\\s*)${range})*`;
+const verseList = (and: string) => `${range}(?:\\s*(?:,\\s*(?:et\\s+)?|${and}|&\\s*)${range})*`;
 const inline = (pattern: string) => pattern.replaceAll('\\s', '[^\\S\\r\\n]');
 const marker = '\\((?:(?:h[eé]b(?:r(?:eu)?)?|vulg(?:ate)?|lxx)\\.?|\\d+)\\)';
-const citation = new RegExp(inline(`(?<![\\p{L}\\p{N}])(${patterns.sort((a, b) => b.length - a.length).join('|')})\\.?(?![\\p{L}])\\s*,?\\s*(${numeral})(?![\\p{L}\\p{N}])(?:\\s*(${marker}))?(?:\\s*[,.:]\\s*(?:v{1,2}\\.?\\s*)?(${verses})|(?<=\\))\\s*(${verses}))?`), 'giu');
-const continuation = new RegExp(inline(`^\\s*;\\s*(${numeral})\\s*[,.:]\\s*(?:v{1,2}\\.?\\s*)?(${verses})(?![\\p{L}\\p{N}])`), 'iu');
+const books = patterns.sort((a, b) => b.length - a.length).join('|');
+const citationPattern = (names: string, verses: string, beforeChapter = '', numberingMarker = marker) => new RegExp(inline(`(?<![\\p{L}\\p{N}])(${names})\\.?(?![\\p{L}])\\s*,?\\s*${beforeChapter}(${numeral})(?![\\p{L}\\p{N}])(?:\\s*(${numberingMarker}))?(?:\\s*[,.:]\\s*(?:v{1,2}\\.?\\s*)?(${verses})|(?<=[)\\]])\\s*(${verses}))?`), 'giu');
+const continuationPattern = (separator: string, verses: string) => new RegExp(inline(`^\\s*${separator}\\s*(${numeral})\\s*[,.:]\\s*(?:v{1,2}\\.?\\s*)?(${verses})(?![\\p{L}\\p{N}])`), 'iu');
+const verses = verseList('et\\s+');
+const modernVerses = verseList('et\\s+(?!\\d+\\s*[,.:]\\s*\\d)');
+const modernNames = new Map([
+  ['actes des apotres', { book: 'ACT', label: 'Ac' }],
+  ['premiere epitre aux corinthiens', { book: '1CO', label: '1 Cor' }],
+  ['deuxieme epitre aux corinthiens', { book: '2CO', label: '2 Cor' }],
+]);
+const historical = { citation: citationPattern(books, verses), continuation: continuationPattern(';', verses) };
+const modern = {
+  citation: citationPattern(`Actes\\s+des\\s+Ap[oô]tres|(?:Premi[eè]re|Deuxi[eè]me)\\s+[eé]p[iî]tre\\s+aux\\s+Corinthiens|${books}`,
+    modernVerses, '(?:\\(\\s*)?', `${marker}|\\[\\d+\\]`),
+  continuation: continuationPattern('(?:;|et\\s+)', modernVerses),
+};
 
 function number(raw: string): number | null {
   if (/^\d+$/.test(raw)) return Number(raw);
@@ -132,6 +147,7 @@ function makeReference(start: number, end: number, name: { book: string; label: 
 
 /** Only explicit references: no guessing an isolated Ib./Ibid. across footnotes. */
 export function findNoteBibleReferences(text: string, context: NoteBibleContext = {}): NoteBibleReference[] {
+  const { citation, continuation } = context.modernNotation ? modern : historical;
   const found: NoteBibleReference[] = [];
   citation.lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -141,21 +157,35 @@ export function findNoteBibleReferences(text: string, context: NoteBibleContext 
     // A name followed by a verse number at the next sentence is not a
     // chapter-only reference (“plus que Jean, 2. – toutefois…”).
     if (!match[4] && !match[5] && /^,\s*\d+$/.test(match[0].slice(match[1].length))) continue;
-    // A cross-chapter range must not become a different, same-chapter range.
-    if (/^\s*(?::\s*\d|[-–]\s*\d)/.test(text.slice(citation.lastIndex))) continue;
-    let name = aliases.get(fold(match[1]));
+    const suffix = text.slice(citation.lastIndex);
+    const span = context.modernNotation && !match[4] && !match[5]
+      ? suffix.match(/^[^\S\r\n]*[-–][^\S\r\n]*(\d+)(?![\p{L}\p{N}]|\s*[:.,]\s*\d)/u) : null;
+    // A cross-chapter verse range must not become a different, same-chapter range.
+    if (!span && /^\s*(?::\s*\d|[-–]\s*\d)/.test(suffix)) continue;
+    const bookName = fold(match[1]);
+    let name = aliases.get(bookName) || (context.modernNotation ? modernNames.get(bookName) : undefined);
     if (!name) continue;
     // For example, III Esdras is an apocryphon, not a bare Esdras reference.
     if (/\b(?:[IVX]+\.?|[1-4])[ \t\u00a0]+$/i.test(text.slice(0, match.index))) continue;
-    if (context.modernKings && /^[12] rois$/.test(fold(match[1]))) {
-      const n = Number(fold(match[1])[0]); name = { book: `${n}KI`, label: `${n} R` };
+    if (context.modernKings && /^[12] rois$/.test(bookName)) {
+      const n = Number(bookName[0]); name = { book: `${n}KI`, label: `${n} R` };
     }
-    const ref = makeReference(match.index, citation.lastIndex, name, match[2], match[4] || match[5] || '');
+    const parenthesis = context.modernNotation && match[0].slice(match[1].length).match(/^\.?\s*,?\s*\(\s*/);
+    const start = parenthesis ? match.index + match[1].length + parenthesis[0].length : match.index;
+    const ref = makeReference(start, citation.lastIndex, name, match[2], match[4] || match[5] || '');
     if (!ref) continue;
+    if (span) {
+      const last = Number(span[1]);
+      if (!ref.book || last <= ref.chapter || last > chapters[ref.book]) continue;
+      ref.chapterEnd = last;
+      ref.end += span[0].length;
+      citation.lastIndex = ref.end;
+    }
     if (ref.book === 'PSA' || ref.book === 'JOL' || ref.book === 'MAL') {
       const alternate = match[3]?.match(/\d+/);
       ref.numbering = alternate ? Number(alternate[0]) < ref.chapter ? 'hebrew' : 'vulgate'
-        : match[3] ? /h[eé]b/i.test(match[3]) ? 'hebrew' : 'vulgate' : context.psalms || 'vulgate';
+        : match[3] ? /h[eé]b/i.test(match[3]) ? 'hebrew' : 'vulgate'
+          : context.modernNotation && /^\s+(?:selon la|de la) Vulgate\b/i.test(suffix) ? 'vulgate' : context.psalms || 'vulgate';
       if (ref.numbering === 'hebrew') ref.label += ' (héb.)';
     }
     found.push(ref);

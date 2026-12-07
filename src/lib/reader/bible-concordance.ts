@@ -24,6 +24,11 @@ function psalmVerse(ch: number, v: number): [number, number][] {
 
 export function bibleTargets(ref: NoteBibleReference): BibleTarget[] {
   if (!ref.book) return [];
+  if (ref.chapterEnd) {
+    const targets = Array.from({ length: ref.chapterEnd - ref.chapter + 1 }, (_, i) =>
+      bibleTargets({ ...ref, chapter: ref.chapter + i, chapterEnd: undefined })).flat();
+    return [...new Map(targets.map(target => [target.chapter, target])).values()];
+  }
   if (ref.numbering !== 'hebrew' || !['PSA', 'JOL', 'MAL'].includes(ref.book)) return [{ book: ref.book, chapter: ref.chapter, ranges: ref.ranges }];
   const mapVerse = (verse: number): [number, number][] => {
     if (ref.book === 'JOL') return ref.chapter === 3 ? [[2, verse + 27]] : ref.chapter === 4 ? [[3, verse]] : [[ref.chapter, verse]];

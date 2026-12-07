@@ -4,6 +4,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { canonicalPersonLinks } from "../../lib/site-links";
 import { seoDescription } from "../../lib/seo";
 import Fleur from "../../components/Fleur.astro";
+import NoteDialog from "../../components/bible/NoteDialog.astro";
 import { isDoreArtwork } from "../../lib/artworks";
 import { DEZOOMIFY_URL } from '../../lib/art-media';
 import { fetchZoomArtworks } from '../../lib/artworks-server';
@@ -181,7 +182,18 @@ const description = notice.length >= 65 && !/\bWIP\b/i.test(noticeSource) ? noti
       </article>
     </div>
   </main>
+  {noticeSource && (
+    <NoteDialog titleId="artwork-bible-title" title="Passage biblique" closeLabel="Fermer le passage biblique" />
+  )}
 </BaseLayout>
+
+<script>
+  import { initArtworkBible } from "../../lib/reader/artwork-bible";
+
+  const notice = document.querySelector<HTMLElement>(".detail-notice .rich-text");
+  const dialog = document.querySelector<HTMLDialogElement>("#artwork-bible-title-dialog");
+  if (notice && dialog) initArtworkBible(notice, dialog);
+</script>
 
 <style>
   main {
