@@ -37,6 +37,8 @@ Full documentation: [https://docs.astro.build](https://docs.astro.build)
 
 Exclure les documents du concile Vatican II des sources utilisées pour étayer une affirmation.
 
+Dans les descriptions et biographies françaises de Directus, saisir une espace insécable Unicode (U+00A0) avant `:`, `;`, `?`, `!`, `?!`, `!?` et `»`, ainsi qu’après `«`.
+
 ## Bilans de tâche
 
 Présenter les résultats, les vérifications et les points en suspens uniquement dans la conversation. Garder les journaux et rapports de travail hors du dépôt. Injecter les secrets dans la session et garder leurs valeurs hors du dépôt et de la conversation.
