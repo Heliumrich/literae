@@ -1,4 +1,5 @@
 ---
+import { micromark } from "micromark";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { canonicalPersonLinks } from "../../lib/site-links";
 import { seoDescription } from "../../lib/seo";
@@ -47,10 +48,14 @@ const tags = Array.isArray(work.tags)
     : [];
 const original = work.title_original ? stripArtworkAttribution(work.title_original) : null;
 const titleOriginal = original === title ? null : original;
-const notice = seoDescription(work.description || "");
+const noticeSource = work.description || "";
+const legacyNotice = looksLikeHtml(noticeSource);
+const noticeMarkup = legacyNotice ? noticeSource : micromark(noticeSource);
+const useNoticeMarkup = legacyNotice || noticeMarkup.includes("<a href=");
+const notice = seoDescription(noticeSource);
 const credit = [work.artist?.name, work.year, work.technique, locationLines[0]].filter(Boolean).join(" · ");
 const fallback = `${title}${credit ? ` — ${credit}` : ""}. Notice et image à explorer en détail dans la galerie Literae.`;
-const description = notice.length >= 65 && !/\bWIP\b/i.test(work.description) ? notice : fallback;
+const description = notice.length >= 65 && !/\bWIP\b/i.test(noticeSource) ? notice : fallback;
 
 ---
 
@@ -105,13 +110,13 @@ const description = notice.length >= 65 && !/\bWIP\b/i.test(work.description) ? 
           </header>
 
           {
-            work.description && (
+            noticeSource && (
               <section class="detail-notice" aria-labelledby="notice-title">
                 <p class="eyebrow" id="notice-title">Notice</p>
-                {looksLikeHtml(work.description) ? (
-                  <div class="rich-text" set:html={canonicalPersonLinks(work.description)} />
+                {useNoticeMarkup ? (
+                  <div class:list={["rich-text", { "whitespace-pre-line": !legacyNotice }]} set:html={canonicalPersonLinks(noticeMarkup)} />
                 ) : (
-                  <p class="rich-text whitespace-pre-line">{work.description}</p>
+                  <p class="rich-text whitespace-pre-line">{noticeSource}</p>
                 )}
               </section>
             )
