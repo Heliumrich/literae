@@ -2,6 +2,7 @@
 import { micromark } from "micromark";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { canonicalPersonLinks } from "../../lib/site-links";
+import { formatFrenchHtml, formatFrenchText } from "../../lib/french-typography";
 import { seoDescription } from "../../lib/seo";
 import Fleur from "../../components/Fleur.astro";
 import NoteDialog from "../../components/bible/NoteDialog.astro";
@@ -115,9 +116,9 @@ const description = notice.length >= 65 && !/\bWIP\b/i.test(noticeSource) ? noti
               <section class="detail-notice" aria-labelledby="notice-title">
                 <p class="eyebrow" id="notice-title">Notice</p>
                 {useNoticeMarkup ? (
-                  <div class:list={["rich-text", { "whitespace-pre-line": !legacyNotice }]} set:html={canonicalPersonLinks(noticeMarkup)} />
+                  <div class:list={["rich-text", { "whitespace-pre-line": !legacyNotice }]} set:html={formatFrenchHtml(canonicalPersonLinks(noticeMarkup))} />
                 ) : (
-                  <p class="rich-text whitespace-pre-line">{noticeSource}</p>
+                  <p class="rich-text whitespace-pre-line">{formatFrenchText(noticeSource)}</p>
                 )}
               </section>
             )

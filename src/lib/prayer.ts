@@ -1,4 +1,5 @@
 import { parseTags, searchHaystack } from "./catalog";
+import { formatFrenchHtml, formatFrenchText } from "./french-typography";
 
 export type Prayer = {
   id?: string;
@@ -29,7 +30,7 @@ export function firstSentence(src: string | null | undefined) {
   const text = plainText(src);
   if (!text) return "";
   const match = text.match(/.*?[.!?](?=\s|$)/);
-  return match ? match[0].trim() : text;
+  return formatFrenchText(match ? match[0].trim() : text);
 }
 
 export function prayerStanzas(src: string | null | undefined): string[][] {
@@ -53,7 +54,7 @@ export function prayerToIndex(p: Prayer) {
     href: `/prieres/${p.slug}`,
     title: prayerTitle(p),
     titleLatin: p.title_latin?.trim() || "",
-    description: plainText(p.description),
+    description: formatFrenchText(plainText(p.description)),
     lead: firstSentence(p.description),
     tags,
     haystack: searchHaystack([
@@ -76,9 +77,9 @@ export function renderMarkdown(src: string) {
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" class="underline hover:text-fg">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  return withInline
+  return formatFrenchHtml(withInline
     .trim()
     .split(/\n\s*\n/)
     .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
-    .join("");
+    .join(""));
 }

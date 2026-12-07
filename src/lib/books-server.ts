@@ -3,6 +3,7 @@ import { fetchAllFromDirectus, getAssetURL } from './directus';
 import { parseTags } from './catalog';
 import { BOOK_ORDERS, type BookOrder, type LibraryBook } from './books';
 import { bookEditions, type EditionLink } from './book-editions';
+import { formatFrenchText } from './french-typography';
 
 type BookRow = {
   id: string; archived: boolean; sort: number | null; title: string; slug: string | null; short_description: string | null;
@@ -42,7 +43,7 @@ export async function fetchBooks(order: BookOrder = 'selection'): Promise<Librar
   const books: LibraryBook[] = rows.filter(row => !row.archived && row.id && row.title).map(row => ({
     id: String(row.id),
     slug: bookSlug(row, used),
-    title: row.title, description: row.short_description || '',
+    title: row.title, description: formatFrenchText(row.short_description || ''),
     cover: row.cover_image
       ? `${getAssetURL(row.cover_image.id, 'thumbnail')}&v=${assetRevision(row.cover_image)}` : null,
     author: row.author?.status === 'published' && row.author.slug

@@ -1,5 +1,6 @@
 import { parseTags, searchHaystack } from './catalog';
 import { escapeHtml } from './catalog-ui';
+import { formatFrenchText } from './french-typography';
 
 export const MUSIC_TYPES = [
   { key: 'composer', label: 'Compositeur' },
@@ -42,7 +43,7 @@ export function musicPlainText(markdown: string): string {
 
 export function musicExcerpt(markdown: string, limit = 180): string {
   const text = musicPlainText(markdown.trim().split(/\r?\n\s*\r?\n/)[0] ?? '');
-  return text.length > limit ? `${text.slice(0, limit).replace(/\s+\S*$/, '')}…` : text;
+  return formatFrenchText(text.length > limit ? `${text.slice(0, limit).replace(/\s+\S*$/, '')}…` : text);
 }
 
 export type MusicalArtist = {

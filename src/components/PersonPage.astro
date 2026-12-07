@@ -7,6 +7,7 @@ import ArtworkCard from './ArtworkCard.astro';
 import Fleur from './Fleur.astro';
 import BookCard from './books/BookCard.astro';
 import { canonicalPersonLinks, MAIN_BASE } from '../lib/site-links';
+import { formatFrenchHtml, formatFrenchText } from '../lib/french-typography';
 import type { LibraryBook } from '../lib/books';
 import { fileIdOf, getAssetURL, getArtworkTitle, looksLikeHtml } from '../lib/directus';
 import { parsePersonTypes, personTypeLabel, personWorksPageHref } from '../lib/people';
@@ -19,7 +20,7 @@ interface Props { person: any; createdWorks: any[]; depictedWorks: any[]; books:
 const { person, createdWorks, depictedWorks, books, page = 1, dogmas } = Astro.props;
 const biography = person.biography || '';
 const legacyBiography = looksLikeHtml(biography);
-const biographyHtml = canonicalPersonLinks(legacyBiography ? biography : micromark(biography));
+const biographyHtml = formatFrenchHtml(canonicalPersonLinks(legacyBiography ? biography : micromark(biography)));
 const pages = Math.ceil(createdWorks.length / PERSON_WORKS_PER_PAGE);
 const visibleWorks = createdWorks.slice((page - 1) * PERSON_WORKS_PER_PAGE, page * PERSON_WORKS_PER_PAGE);
 const galleryItems = createdWorks.map(work => ({
@@ -93,7 +94,7 @@ const description = page > 1
           {person.name_latin && <p class="person-latin">{person.name_latin}</p>}
           {dates && <p class="person-dates">{dates}</p>}
           {person.short_description && (
-            <p class="person-lead">{person.short_description}</p>
+            <p class="person-lead">{formatFrenchText(person.short_description)}</p>
           )}
 
           {books.length > 0 && <AuthorDogmas points={dogmas} author={person.name} />}

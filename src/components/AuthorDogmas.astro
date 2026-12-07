@@ -1,6 +1,7 @@
 ---
 import { micromark } from 'micromark';
 import { dogmaBand, dogmaLabels, dogmaGroups, type Dogma } from '../lib/dogmas';
+import { formatFrenchHtml } from '../lib/french-typography';
 import DogmaIcon from './DogmaIcon.astro';
 interface Props { points: Dogma[]; author: string }
 const { points, author } = Astro.props;
@@ -22,7 +23,7 @@ const groups = dogmaGroups(points);
           <div id={id} class="dogma-popover" popover="auto" role="dialog" aria-labelledby={`${id}-title`}>
             <header><h3 id={`${id}-title`}>{point.title}</h3><button class="dogma-close" type="button" popovertarget={id} popovertargetaction="hide" aria-label="Fermer">×</button></header>
             <p class="dogma-level"><DogmaIcon band={band} />{dogmaLabels[band]} <strong>{Math.abs(point.grade)}</strong></p>
-            {point.description && <div class="rich-text dogma-description" set:html={micromark(point.description)} />}
+            {point.description && <div class="rich-text dogma-description" set:html={formatFrenchHtml(micromark(point.description))} />}
             {point.url && <a class="dogma-source" href={point.url} target="_blank" rel="noopener noreferrer">En savoir plus <span aria-hidden="true">↗</span><span class="sr-only"> (nouvel onglet)</span></a>}
           </div>
         </li>;

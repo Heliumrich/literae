@@ -37,7 +37,7 @@ Full documentation: [https://docs.astro.build](https://docs.astro.build)
 
 Exclure les documents du concile Vatican II des sources utilisées pour étayer une affirmation.
 
-Dans les descriptions et biographies françaises de Directus, saisir une espace insécable Unicode (U+00A0) avant `:`, `;`, `?`, `!`, `?!`, `!?` et `»`, ainsi qu’après `«`.
+Saisir les descriptions et biographies de Directus avec des espaces ordinaires. Le [rendu Astro](src/lib/french-typography.ts) applique les espaces insécables de la ponctuation française au build.
 
 ## Bilans de tâche
 

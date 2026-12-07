@@ -1,4 +1,5 @@
 import { withPersonTitles } from './people';
+import { formatFrenchText } from './french-typography';
 
 export const DIRECTUS_URL =
   import.meta.env.DIRECTUS_URL || "https://api.literae.ch";
@@ -83,9 +84,12 @@ const ARTIST_LIST_FIELDS =
   "id,slug,name,type,birth_year,death_year,photo,short_description,tags";
 
 export async function fetchArtistsList() {
-  return fetchAllFromDirectus<any>(
+  const artists = await fetchAllFromDirectus<any>(
     `artists?filter[status][_eq]=published&fields=${ARTIST_LIST_FIELDS}&sort=name`,
   );
+  return artists.map(artist => typeof artist.short_description === 'string'
+    ? { ...artist, short_description: formatFrenchText(artist.short_description) }
+    : artist);
 }
 
 export function getAssetURL(
