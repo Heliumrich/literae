@@ -17,8 +17,10 @@ Configurer le bucket privé `literae-gallery` sur Ceph à Genève, Datacenter 4,
 1. Identifier l’exemplaire et vérifier les doublons dans Directus. Réserver l’UUID de la fiche et suivre [Créer une œuvre](../create-artwork/SKILL.md) pour les métadonnées, la notice et les règles d’attribution. [Créer l’artiste](../create-artist/SKILL.md) si nécessaire.
 2. Traiter une œuvre à la fois. Depuis une URL, télécharger le niveau maximal en PNG et vérifier l’intégrité et les dimensions. Si plusieurs vues sont proposées, choisir l’image de la notice. Depuis un original local, passer son chemin à la commande `upload`. Prévoir assez de place pour le PNG, la pyramide et les deux fichiers intermédiaires non compressés de libvips.
 
+   Utiliser exclusivement la source d’image fournie par l’utilisateur. Si le téléchargement échoue (HTTP 403, 404, 503, fichier incomplet ou autre erreur), passer directement à l’œuvre suivante. Attendre un téléchargement vérifié avant toute écriture dans Directus ou sur Ceph pour cette œuvre. À la fin du lot, lister dans le chat les œuvres dont le téléchargement a échoué, avec leur titre, l’URL fournie et le motif de l’échec.
+
    ```bash
-   dezoomify-rs --largest --parallelism 8 --min-interval 80ms --retries 2 "$url" "$travail/original.png"
+   dezoomify-rs --largest --parallelism 8 --min-interval 80ms --retries 2 "$url" "$travail/original.png" &&
    node scripts/art-deep-zoom.mjs upload "$uuid" "$travail/original.png" "$travail/pyramides"
    ```
 
