@@ -23,6 +23,15 @@
   let searchOpen = $state(false);
   let active = $state(0);
   let help = $state(false);
+  let settings = $state(false);
+  const LARGE_KEY = 'literae-frise-grandes-vignettes';
+  let large = $state(false);
+
+  function setLarge(next: boolean) {
+    large = next;
+    engine?.setLarge(next);
+    try { localStorage.setItem(LARGE_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+  }
   let fullscreen = $state(false);
   let theme = $state<'light' | 'dark'>('light');
 
@@ -200,6 +209,8 @@
           range: next => { range = next; },
           open,
         });
+        try { large = localStorage.getItem(LARGE_KEY) === '1'; } catch { /* private mode */ }
+        engine.setLarge(large);
         readUrl(catalogue);
       } catch (error) {
         console.error(error);
@@ -261,12 +272,15 @@
           </ul>
         {/if}
       </div>
+      <button type="button" class="timeline-icon" class:is-active={settings} onclick={() => { settings = !settings; help = false; }} aria-expanded={settings} aria-label="Paramètres" title="Paramètres">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+      </button>
       <button type="button" class="timeline-icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} title={fullscreen ? 'Quitter le plein écran' : 'Plein écran'}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {#if fullscreen}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
         </svg>
       </button>
-      <button type="button" class="timeline-icon" class:is-active={help} onclick={() => { help = !help; }} aria-expanded={help} aria-label="Aide" title="Aide">?</button>
+      <button type="button" class="timeline-icon" class:is-active={help} onclick={() => { help = !help; settings = false; }} aria-expanded={help} aria-label="Aide" title="Aide">?</button>
     </div>
   </header>
 
@@ -298,6 +312,20 @@
       {/if}
     </div>
 
+    {#if settings}
+      <aside class="timeline-help timeline-settings" aria-label="Paramètres">
+        <h2>Paramètres</h2>
+        <label class="timeline-option">
+          <input type="checkbox" checked={large} onchange={event => setLarge(event.currentTarget.checked)} />
+          <span>
+            <strong>Grandes vignettes</strong>
+            <small>Des colonnes plus larges, chacune présentée comme une roue avec une œuvre en grand au centre. Survoler une colonne la fait tourner.</small>
+          </span>
+        </label>
+        <button type="button" onclick={() => { settings = false; }}>Fermer</button>
+      </aside>
+    {/if}
+
     {#if help}
       <aside class="timeline-help" aria-label="Aide">
         <h2>Parcourir la frise</h2>
@@ -305,7 +333,8 @@
           <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
           <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
           <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
-          <dt>Au doigt</dt><dd>Glisser verticalement sur une pile la feuillette ; toucher l’œuvre sortie l’ouvre</dd>
+          <dt>Pile haute</dt><dd>Elle s’ouvre en roue : bougez le pointeur vers le haut ou le bas pour la faire tourner, près des bords elle tourne seule ; un clic sur l’œuvre du centre l’ouvre, sur une autre l’amène au centre</dd>
+          <dt>Au doigt</dt><dd>Glisser sur une pile la fait tourner, avec élan ; toucher l’œuvre du centre l’ouvre</dd>
           <dt>Clic sur une œuvre</dt><dd>L’ouvrir dans la visionneuse ; son titre mène à sa notice</dd>
           <dt>Clic sur un artiste ou un mouvement</dt><dd>Voir ses œuvres sur la frise</dd>
           <dt>Bande colorée</dt><dd>Cliquer un mouvement le met en évidence</dd>
@@ -678,6 +707,25 @@
     background: var(--bg-secondary);
     color: var(--accent);
   }
+
+  .timeline-option {
+    display: flex;
+    gap: .7rem;
+    align-items: flex-start;
+    margin-top: .8rem;
+    cursor: pointer;
+  }
+
+  .timeline-option input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: .15rem;
+    accent-color: var(--accent);
+  }
+
+  .timeline-option span { display: grid; gap: .2rem; }
+  .timeline-option strong { font-size: .9rem; }
+  .timeline-option small { color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
 
   .timeline-help {
     position: absolute;

@@ -42,7 +42,15 @@ type WorkNode = {
   rect: Anchor | null;
 };
 
-type Pile = { bin: number; items: number[]; x: number; top: number; rise: number; width: number; openTop: number };
+type Pile = {
+  bin: number; items: number[]; x: number; top: number; rise: number; width: number; openTop: number;
+  /** stack: closed pile; natural: open, every card visible; drum: open as a turning wheel. */
+  mode: 'stack' | 'natural' | 'drum';
+  /** Wheel position (layer at the centre, fractional while it turns) and where it is heading. */
+  turn: number; goal: number;
+  /** Layers drawn back to front, and the layer at the centre (drum only). */
+  order: number[]; center: number;
+};
 
 type ArtistNode = { index: number; artist: TimelineArtist; lane: number; rect: Anchor | null };
 
@@ -54,7 +62,7 @@ type Text = {
 /** Caption of a work under its card: title, then artist. `y` is the top of the caption. */
 type Label = { title: string; subtitle: string; x: number; y: number; maxWidth: number; box: boolean };
 
-type Hit = { rect: Anchor; target: Target; action?: 'focus' };
+type Hit = { rect: Anchor; target: Target; action?: 'focus' | 'turn' };
 
 /** Time span reachable on the axis. */
 export const EXTENT = { start: 150, end: 2030 };
@@ -63,6 +71,11 @@ const LEAN_COMPENSATION = 0.75;
 const MIN_SPAN = 3;
 const MAX_SPAN = EXTENT.end - EXTENT.start + 200;
 const DEFAULT_ASPECT = 0.8;
+/** Pointer travel, in pixels, that turns a wheel by one work (mouse, finger). */
+const MOUSE_STEP = 14;
+const TOUCH_STEP = 22;
+/** Works per second at the very edge of a wheel, where it keeps turning on its own. */
+const EDGE_SPEED = 16;
 
 const mix = (a: Rgb, b: Rgb, t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -136,7 +149,7 @@ export class TimelineEngine {
     | { kind: 'pinch'; distance: number; span: number; year: number }
     | { kind: 'overview'; offset: number }
     /** A finger sliding up or down a pile leafs through it, as the mouse does by hovering. */
-    | { kind: 'scrub'; pile: number }
+    | { kind: 'scrub'; pile: number; startY: number; startGoal: number; samples: { y: number; t: number }[] }
     | null = null;
   private hover: Target | null = null;
   private lastHover: Target | null = null;
@@ -144,6 +157,10 @@ export class TimelineEngine {
   private hits: Hit[] = [];
   private workOrder: number[] = [];
   private hoverKey = '';
+  /** Large cards: wider columns, each showing its wheel with one work in large at the centre. */
+  private large = false;
+  /** Last pointer position over a wheel, to turn it by the pointer's movement. */
+  private drumLast: { pile: Pile | null; y: number } = { pile: null, y: 0 };
   private rangeKey = '';
 
   // Frame.
@@ -299,6 +316,13 @@ export class TimelineEngine {
   select(target: Target | null, fly = false) {
     this.selected = target;
     if (target && fly) this.bringIntoView(target);
+    this.invalidate();
+  }
+
+  setLarge(large: boolean) {
+    if (large === this.large) return;
+    this.large = large;
+    this.grouping = '';
     this.invalidate();
   }
 
@@ -619,6 +643,10 @@ export class TimelineEngine {
     } else if (gesture?.kind === 'overview') {
       this.camera.center = this.goal.center = clamp(this.overviewYear(point.x) - gesture.offset, this.extent.start, this.extent.end);
       this.anchor = null;
+    } else if (gesture?.kind === 'scrub') {
+      const now = performance.now();
+      gesture.samples.push({ y: point.y, t: now });
+      while (gesture.samples.length > 2 && now - gesture.samples[0].t > 90) gesture.samples.shift();
     } else if (gesture?.kind === 'pan') {
       const dx = point.x - gesture.x;
       if (!gesture.moved && Math.hypot(dx, point.y - gesture.y) > 6) {
@@ -626,7 +654,8 @@ export class TimelineEngine {
         // outside the piles.
         const pile = event.pointerType === 'mouse' ? -1 : this.pileAt(gesture.x, gesture.y);
         if (pile >= 0) {
-          this.gesture = { kind: 'scrub', pile };
+          const now = performance.now();
+          this.gesture = { kind: 'scrub', pile, startY: gesture.y, startGoal: this.piles[pile].goal, samples: [{ y: point.y, t: now }] };
           this.invalidate();
           return;
         }
@@ -656,8 +685,22 @@ export class TimelineEngine {
     this.gesture = null;
     if (event.pointerType !== 'mouse') this.pointer.inside = false;
     if (gesture?.kind === 'scrub') {
-      // The layer the finger stopped on stays pulled out; a tap on it opens it.
-      if (!cancelled && this.hover?.kind === 'work') this.select(this.hover);
+      const pile = this.piles[gesture.pile];
+      if (!cancelled && pile?.mode === 'drum') {
+        // A flick keeps the wheel turning for a moment, then the work it stops on stays there.
+        const first = gesture.samples[0];
+        const last = gesture.samples.at(-1)!;
+        const elapsed = (last.t - first.t) / 1000;
+        if (elapsed > 0 && performance.now() - last.t < 80) {
+          const speed = (last.y - first.y) / elapsed / TOUCH_STEP;
+          pile.goal = clamp(pile.goal + clamp(speed, -60, 60) * 0.35, 0, pile.items.length - 1);
+        }
+        pile.goal = Math.round(pile.goal);
+        this.select({ kind: 'work', index: pile.items[pile.goal] });
+      } else if (!cancelled && this.hover?.kind === 'work') {
+        // The card the finger stopped on stays lifted; a tap on it opens it.
+        this.select(this.hover);
+      }
       return this.invalidate();
     }
     if (cancelled || !gesture) return this.invalidate();
@@ -678,15 +721,16 @@ export class TimelineEngine {
   private onTap(point: { x: number; y: number }, type: string) {
     this.pointer = { ...point, inside: type === 'mouse', type };
     const target = this.hitTest(point);
-    const pulled = type === 'mouse' && this.hover?.kind === 'work' && this.nodes[this.hover.index].pile === this.openPile
-      ? this.hover : null;
-    if (pulled) {
-      this.select(pulled);
-      this.callbacks.open(pulled);
-      return;
-    }
     if (!target) {
       this.select(null);
+      return;
+    }
+    if (target.action === 'turn' && target.target.kind === 'work') {
+      // A work turned away on a wheel comes to the centre; the centre one opens.
+      const node = this.nodes[target.target.index];
+      const pile = this.piles[node.pile];
+      if (pile) pile.goal = pile.items.indexOf(node.index);
+      this.invalidate();
       return;
     }
     if ('action' in target && target.action === 'focus') {
@@ -963,6 +1007,7 @@ export class TimelineEngine {
       // The best ranked work covers the pile.
       items: items.sort((a, b) => this.nodes[a].work.rank - this.nodes[b].work.rank),
       x: 0, top: 0, rise: 0, width: 0, openTop: 0,
+      mode: 'stack' as const, turn: 0, goal: 0, order: [], center: -1,
     }));
     this.piles.forEach((pile, p) => pile.items.forEach(index => { this.nodes[index].pile = p; }));
     if (this.openPile >= this.piles.length) this.openPile = -1;
@@ -975,10 +1020,13 @@ export class TimelineEngine {
 
   private layoutWorks(dt: number, now: number, nominal: number): boolean {
     const ppy = this.pxPerYear;
+    const plot = this.plotBottom - this.plotTop;
+    if (this.large) nominal = Math.min(nominal * 1.7, plot * 0.42);
     const bin = chooseBin(ppy, nominal, this.bin || undefined);
     const focusKey = this.focus ? JSON.stringify(this.focus) : '';
-    if (`${bin}|${focusKey}` !== this.grouping) this.regroup(bin, `${bin}|${focusKey}`);
-    const card = pileCard(nominal, bin * ppy, this.plotBottom - this.plotTop - 24);
+    const groupKey = `${bin}|${focusKey}|${this.large}`;
+    if (groupKey !== this.grouping) this.regroup(bin, groupKey);
+    const card = Math.max(nominal, pileCard(nominal, bin * ppy, plot - 24));
     // Large cards carry their title underneath, in a band kept free above the movement strip.
     this.titleWidth = card >= 96 ? bin * ppy - 14 : 0;
     const base = this.plotBottom - 2 - (this.titleWidth ? 34 : 0);
@@ -995,24 +1043,39 @@ export class TimelineEngine {
       const n = pile.items.length;
       pile.rise = n > 1 ? Math.min(card * Math.min(2.3, 0.22 + 0.26 * Math.log2(n)), room - card) : 0;
       pile.width = card;
-      pile.top = base - card - pile.rise;
+      pile.top = this.large ? base - room : base - card - pile.rise;
     }
     this.openPile = this.choosePile(base);
     this.pulled = -1;
 
+    let turning = false;
+    let overDrum = false;
     for (let p = 0; p < this.piles.length; p++) {
       const pile = this.piles[p];
       if (pile.x < -card * 3 || pile.x > this.width + card * 3) {
         for (const index of pile.items) this.nodes[index].placed = false;
+        pile.mode = 'stack';
         continue;
       }
-      if (p === this.openPile) this.placeOpenPile(pile, base, room, card);
-      else this.placePile(pile, base, card);
+      const open = p === this.openPile;
+      if (this.large || (open && !this.fitsOpen(pile, room, card))) {
+        const result = this.placeDrum(pile, p, base, room, card, open, dt);
+        turning ||= result.turning;
+        overDrum ||= result.pointed;
+      } else if (open) {
+        pile.mode = 'natural';
+        this.placeOpenPile(pile, base, room, card);
+      } else {
+        pile.mode = 'stack';
+        this.placePile(pile, base, card);
+      }
     }
+    if (!overDrum) this.drumLast.pile = null;
 
     // Ease every visible node toward its place.
     const k = 1 - Math.exp(-dt * (this.reduceMotion ? 60 : 13));
-    let moving = false;
+    const kDrum = 1 - Math.exp(-dt * (this.reduceMotion ? 60 : 30));
+    let moving = turning;
     for (const pile of this.piles) {
       if (pile.x < -card * 3 || pile.x > this.width + card * 3) continue;
       for (const index of pile.items) {
@@ -1025,6 +1088,8 @@ export class TimelineEngine {
           moving = true;
           continue;
         }
+        // Wheels follow their own eased rotation: their cards only need a quick catch-up.
+        const quick = pile.mode === 'drum' ? kDrum : k;
         node.x = shift(node.x);
         node.w *= ratio; node.h *= ratio; node.z *= ratio;
         node.y = base - (base - node.y) * ratio;
@@ -1032,7 +1097,7 @@ export class TimelineEngine {
           const delta = to - from;
           if (Math.abs(delta) < threshold) return to;
           moving = true;
-          return from + delta * k;
+          return from + delta * quick;
         };
         node.x = ease(node.x, node.tx, 0.05); node.y = ease(node.y, node.ty, 0.05); node.z = ease(node.z, node.tz, 0.05);
         node.w = ease(node.w, node.tw, 0.05); node.h = ease(node.h, node.th, 0.05);
@@ -1102,63 +1167,51 @@ export class TimelineEngine {
     });
   }
 
+  /** An open pile shows every card at once when they all fit in the column. */
+  private fitsOpen(pile: Pile, room: number, card: number) {
+    if (pile.items.length === 1) return true;
+    let total = 0;
+    for (const index of pile.items) {
+      total += this.size(this.nodes[index], card)[1] + 8;
+      if (total > room) return false;
+    }
+    return true;
+  }
+
+  /** Every card of a short open pile, stacked from the bottom; the one under the pointer lifts. */
   private placeOpenPile(pile: Pile, base: number, room: number, card: number) {
     const n = pile.items.length;
     const sizes = pile.items.map(index => this.size(this.nodes[index], card));
-    const tallest = Math.max(...sizes.map(size => size[1]));
     const gap = 8;
-    const natural = sizes.reduce((sum, size) => sum + size[1] + gap, 0);
-    let offsets: number[];
-    // `under` is the layer below the pointer; the selected work is lifted when there is none.
-    let under = -1;
+    const offsets: number[] = [];
+    let sum = 0;
+    for (const size of sizes) {
+      offsets.push(sum);
+      sum += size[1] + gap;
+    }
+    pile.openTop = base - (offsets[n - 1] + sizes[n - 1][1]);
     const { x, inside, type } = this.pointer;
     const scrubbing = this.gesture?.kind === 'scrub';
-    // A finger would hide the layer it pulls out: the layer is read above the finger instead.
+    // A finger would hide the card it points at: the card is read above the finger instead.
     const y = this.pointer.y - (scrubbing ? sizes[0][1] + 44 : 0);
     const pointerOver = scrubbing
       ? true
       : inside && type !== 'touch' && !this.dragging && Math.abs(x - pile.x) <= pile.width / 2 + 10 && y >= this.plotTop && y <= base + 6;
     const selected = this.selected?.kind === 'work' ? pile.items.indexOf(this.selected.index) : -1;
-    if (natural <= room || n === 1) {
-      offsets = [];
-      let sum = 0;
-      for (const size of sizes) {
-        offsets.push(sum);
-        sum += size[1] + gap;
-      }
-      pile.openTop = base - (offsets[n - 1] + sizes[n - 1][1]);
-      if (pointerOver) {
-        const from = base - y;
-        under = offsets.findLastIndex(offset => offset <= from);
-        if (under >= 0 && from > offsets[under] + sizes[under][1]) under = -1;
-      }
-    } else {
-      // Mille-feuille: layers share the height; the one under the pointer is spread open.
-      // The whole front card keeps the front work; above it, the pointer runs through the other
-      // layers up to the top of the column, so every layer can be reached and none jumps over
-      // the card being pointed at.
-      const length = room - tallest;
-      const unit = length / (n - 1);
-      const trackStart = base - sizes[0][1];
-      const trackEnd = base - room + tallest / 2;
-      // A mouse pulls out the layer centred on the pointer, the front card keeping the lower half
-      // of its own height; a finger reads it above itself and runs through the whole column.
-      const at = !pointerOver ? Math.max(0, selected) * unit
-        : scrubbing ? (y >= trackStart ? 0 : clamp((trackStart - y) / Math.max(1, trackStart - trackEnd), 0, 1) * length)
-          : clamp(base - y - sizes[0][1] / 2, 0, length);
-      if (pointerOver) under = Math.round(at / unit);
-      const strength = Math.min(14, Math.max(0, (tallest * 0.92) / unit - 1));
-      offsets = pile.items.map((_, i) => fisheye(i * unit, at, length, strength));
-      pile.openTop = base - room;
+    let under = -1;
+    if (pointerOver) {
+      const from = base - y;
+      under = offsets.findLastIndex(offset => offset <= from);
+      if (under >= 0 && from > offsets[under] + sizes[under][1]) under = -1;
     }
+    void room;
     const focus = under >= 0 ? under : selected;
     pile.items.forEach((index, i) => {
       const node = this.nodes[index];
       const [w, h] = sizes[i];
-      const lifted = i === focus;
       node.tx = pile.x;
       node.ty = base - offsets[i] - h / 2;
-      node.tz = lifted ? card * 0.5 + 30 : 4 - i * 0.01;
+      node.tz = i === focus ? card * 0.5 + 30 : 4 - i * 0.01;
       node.tw = w;
       node.th = h;
       node.talpha = 1;
@@ -1167,6 +1220,93 @@ export class TimelineEngine {
     });
     this.pulled = focus >= 0 ? pile.items[focus] : -1;
     if (under >= 0) this.hover = { kind: 'work', index: pile.items[under] };
+  }
+
+  /**
+   * A pile as a wheel seen from the side: one work faces the viewer at the middle of the column,
+   * the others turn away above and below it, smaller, darker and further back. The pointer turns
+   * the wheel by its movement (and on its own near the edges), so a long pile is read one work
+   * at a time whatever its size; a finger drags it, with momentum.
+   */
+  private placeDrum(pile: Pile, p: number, base: number, room: number, card: number, active: boolean, dt: number) {
+    const n = pile.items.length;
+    pile.mode = 'drum';
+    // Room is left at the top for the counter, under the names of the centuries.
+    const radius = Math.max(24, (room - card) / 2 - 8);
+    const middle = base - room / 2;
+    const top = middle - radius - card * 0.45;
+    pile.openTop = top;
+    pile.top = top;
+    const step = clamp(0.42 * card / radius, 0.07, 0.7);
+
+    // Input.
+    const { x, y, inside, type } = this.pointer;
+    let input = false;
+    let edge = false;
+    let pointed = false;
+    const gesture = this.gesture;
+    const selected = this.selected?.kind === 'work' ? pile.items.indexOf(this.selected.index) : -1;
+    if (gesture?.kind === 'scrub' && gesture.pile === p) {
+      // The wheel follows the finger: sliding up brings the works below to the centre.
+      pile.goal = clamp(gesture.startGoal + (y - gesture.startY) / TOUCH_STEP, 0, n - 1);
+      input = true;
+    } else if (active && inside && type !== 'touch' && !this.dragging
+      && Math.abs(x - pile.x) <= pile.width / 2 + 10 && y >= top - 24 && y <= base + 6) {
+      pointed = true;
+      if (this.drumLast.pile === pile) {
+        const dy = y - this.drumLast.y;
+        // Moving up reads further into the pile, as hovering higher in a stack does.
+        if (dy) {
+          pile.goal = clamp(pile.goal - dy / MOUSE_STEP, 0, n - 1);
+          input = true;
+        }
+      }
+      this.drumLast = { pile, y };
+      const zone = radius * 0.32;
+      if (y < middle - radius + zone) {
+        pile.goal = Math.min(n - 1, pile.goal + dt * EDGE_SPEED * clamp((middle - radius + zone - y) / zone, 0, 1));
+        edge = input = true;
+      } else if (y > middle + radius - zone) {
+        pile.goal = Math.max(0, pile.goal - dt * EDGE_SPEED * clamp((y - (middle + radius - zone)) / zone, 0, 1));
+        edge = input = true;
+      }
+    } else if (selected >= 0) {
+      pile.goal = selected;
+    }
+    // At rest the wheel settles with one work exactly at the centre.
+    const k = 1 - Math.exp(-dt * (this.reduceMotion ? 60 : 16));
+    if (!input) pile.goal += (Math.round(pile.goal) - pile.goal) * Math.min(1, k * 1.4);
+    pile.turn += (pile.goal - pile.turn) * k;
+    if (Math.abs(pile.goal - pile.turn) < 0.002) pile.turn = pile.goal;
+    pile.center = clamp(Math.round(pile.turn), 0, n - 1);
+
+    // Placement.
+    const distance = this.renderer.distance;
+    const centerX = this.width / 2;
+    const boost = this.large ? 0.12 : 0.22;
+    const order: { index: number; c: number }[] = [];
+    pile.items.forEach((index, i) => {
+      const node = this.nodes[index];
+      const theta = (i - pile.turn) * step;
+      const c = Math.cos(clamp(theta, -Math.PI / 2, Math.PI / 2));
+      const near = Math.max(0, 1 - Math.abs(i - pile.turn));
+      const scale = (0.5 + 0.5 * c) * (1 + boost * near);
+      const [w, h] = this.size(node, card);
+      node.tw = w * scale;
+      node.th = h * scale;
+      node.ty = middle - radius * Math.sin(clamp(theta, -Math.PI / 2, Math.PI / 2));
+      node.tz = -radius * (1 - c) * 0.9 + near * 24;
+      const shrink = distance / (distance - node.tz);
+      node.tx = centerX + (pile.x - centerX) * (1 + LEAN_COMPENSATION * (1 / shrink - 1));
+      node.talpha = clamp((1.5 - Math.abs(theta)) / 0.35, 0, 1);
+      node.tshade = (1 - c) * 0.55;
+      node.tdim = 0;
+      if (node.talpha > 0) order.push({ index, c });
+    });
+    pile.order = order.sort((a, b) => a.c - b.c).map(item => item.index);
+    const centered = pile.items[pile.center];
+    if (pointed || (gesture?.kind === 'scrub' && gesture.pile === p)) this.hover = { kind: 'work', index: centered };
+    return { turning: edge || pile.turn !== pile.goal || Math.abs(pile.goal - Math.round(pile.goal)) > 0.002, pointed };
   }
 
   private emitWorks(now: number, card: number) {
@@ -1197,10 +1337,12 @@ export class TimelineEngine {
       sprite.stroke = selected || hovered ? accent : node.work.inherited ? mix(color, paper, 0.45) : color;
       sprite.strokeWidth = selected ? 3.5 : hovered ? 3 : clamp(node.w * 0.028, 1.2, 3.2) * (node.work.inherited ? 0.65 : 1);
       // Shadows of a hundred thin layers would add up to a dark smear: open piles keep only a hint.
-      sprite.shadow = layer === 0 || index === this.pulled ? 1 : open?.items.includes(index) ? 0 : 0.35;
+      const pile = this.piles[node.pile];
+      const opened = pile?.mode === 'natural' || pile?.mode === 'drum';
+      sprite.shadow = layer === 0 || index === this.pulled ? 1 : opened ? (pile.mode === 'drum' ? 0.25 : 0) : 0.35;
       const projected = this.renderer.project(node.x, this.height - node.y, node.z);
       const size = node.h * projected.scale;
-      const picture = size >= 20 && (layer <= 4 || open?.items.includes(index))
+      const picture = size >= 20 && (layer <= 4 || opened)
         ? this.textures.get(node.url, size * (front ? 3 : 1) + (index === this.pulled ? 5000 : 0) - Math.abs(projected.x - this.width / 2) * 0.05)
         : undefined;
       if (picture) {
@@ -1219,12 +1361,16 @@ export class TimelineEngine {
     };
 
     for (let p = 0; p < this.piles.length; p++) {
-      if (p === this.openPile) continue;
       const pile = this.piles[p];
       if (pile.x < -card * 2 || pile.x > this.width + card * 2) {
         for (const index of pile.items) this.nodes[index].rect = null;
         continue;
       }
+      if (pile.mode === 'drum') {
+        this.emitDrum(pile, card, emit);
+        continue;
+      }
+      if (pile.mode === 'natural') continue;
       let top: Anchor | null = null;
       let left = Infinity;
       let right = -Infinity;
@@ -1246,7 +1392,7 @@ export class TimelineEngine {
       }
       if (front.rect) this.pileLabels(pile, front, card, top ?? front.rect);
     }
-    if (open) {
+    if (open?.mode === 'natural') {
       for (let i = open.items.length - 1; i >= 0; i--) {
         if (open.items[i] !== this.pulled) emit(open.items[i], false, 1);
       }
@@ -1255,6 +1401,36 @@ export class TimelineEngine {
       const pulled = this.pulled >= 0 ? this.nodes[this.pulled] : null;
       if (pulled?.rect) this.pileLabels(open, pulled, card, pulled.rect, true);
     }
+  }
+
+  private emitDrum(pile: Pile, card: number, emit: (index: number, front: boolean, layer: number) => void) {
+    const centered = pile.items[pile.center];
+    for (const index of pile.order) {
+      if (index !== centered) this.nodes[index].rect = null;
+    }
+    for (const index of pile.order) {
+      const front = index === centered;
+      emit(index, front, front ? 0 : 1);
+      const rect = this.nodes[index].rect;
+      // The centre work opens; any other visible one is turned to the centre by a click.
+      if (rect && !front) this.hits.push({ rect, target: { kind: 'work', index }, action: 'turn' });
+    }
+    for (const index of pile.items) if (!pile.order.includes(index)) this.nodes[index].rect = null;
+    const node = this.nodes[centered];
+    if (!node?.rect) return;
+    const n = pile.items.length;
+    if (n > 1 && card >= 34) {
+      this.text({
+        text: `${pile.center + 1} / ${n}`, x: pile.x, y: pile.top - 6,
+        size: 11, color: this.palette.muted, align: 'center', weight: 600, shadow: true,
+      });
+    }
+    // The caption of the centre work sits under the column, where the stacks carry theirs.
+    const base = this.plotBottom - 2 - (this.titleWidth ? 34 : 0);
+    this.labels.push({
+      title: node.work.title, subtitle: node.work.artistName ?? '', x: pile.x, y: base + 4,
+      maxWidth: this.titleWidth >= 60 ? this.titleWidth : Math.max(180, card + 40), box: !this.titleWidth,
+    });
   }
 
   private pileLabels(pile: Pile, front: WorkNode, card: number, top: Anchor, open = false) {
