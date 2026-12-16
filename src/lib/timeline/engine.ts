@@ -135,6 +135,8 @@ export class TimelineEngine {
     | { kind: 'pan'; x: number; y: number; center: number; moved: boolean; time: number; samples: { x: number; t: number }[] }
     | { kind: 'pinch'; distance: number; span: number; year: number }
     | { kind: 'overview'; offset: number }
+    /** A finger sliding up or down a pile leafs through it, as the mouse does by hovering. */
+    | { kind: 'scrub'; pile: number }
     | null = null;
   private hover: Target | null = null;
   private lastHover: Target | null = null;
@@ -292,19 +294,6 @@ export class TimelineEngine {
         : Math.max(0, positions.findLastIndex(year => year <= this.camera.center));
     }
     this.select(list[next], true);
-  }
-
-  /** Previous or next movement: focuses it and frames its theoretical dates. */
-  stepMovement(direction: 1 | -1) {
-    const list = [...MOVEMENTS].sort((a, b) => a.start - b.start || a.end - b.end);
-    let current = this.focus?.kind === 'movement' ? list.findIndex(item => item.id === (this.focus as { id: string }).id) : -1;
-    if (current < 0) {
-      const year = this.camera.center;
-      current = list.findLastIndex(item => item.start <= year) + (direction > 0 ? 0 : 1);
-    }
-    const next = list[clamp(current + direction, 0, list.length - 1)];
-    this.setFocus({ kind: 'movement', id: next.id });
-    if (this.view === 'movements') this.selected = { kind: 'movement', id: next.id };
   }
 
   select(target: Target | null, fly = false) {
@@ -632,7 +621,16 @@ export class TimelineEngine {
       this.anchor = null;
     } else if (gesture?.kind === 'pan') {
       const dx = point.x - gesture.x;
-      if (!gesture.moved && Math.hypot(dx, point.y - gesture.y) > 6) gesture.moved = true;
+      if (!gesture.moved && Math.hypot(dx, point.y - gesture.y) > 6) {
+        const pile = event.pointerType === 'mouse' || Math.abs(point.y - gesture.y) < Math.abs(dx) * 1.2
+          ? -1 : this.pileAt(gesture.x, gesture.y);
+        if (pile >= 0) {
+          this.gesture = { kind: 'scrub', pile };
+          this.invalidate();
+          return;
+        }
+        gesture.moved = true;
+      }
       if (gesture.moved) {
         this.anchor = null;
         this.camera.center = this.goal.center = gesture.center - dx / this.pxPerYear;
@@ -656,6 +654,11 @@ export class TimelineEngine {
     }
     this.gesture = null;
     if (event.pointerType !== 'mouse') this.pointer.inside = false;
+    if (gesture?.kind === 'scrub') {
+      // The layer the finger stopped on stays pulled out; a tap on it opens it.
+      if (!cancelled && this.hover?.kind === 'work') this.select(this.hover);
+      return this.invalidate();
+    }
     if (cancelled || !gesture) return this.invalidate();
     if (gesture.kind === 'pan' && gesture.moved) {
       const first = gesture.samples[0];
@@ -705,8 +708,8 @@ export class TimelineEngine {
     if (element?.closest('input, textarea, select, [contenteditable="true"], dialog, .lightbox')) return;
     if (document.getElementById('lightbox')?.hidden === false) return;
     const keys: Record<string, () => void> = {
-      ArrowRight: () => (event.shiftKey ? this.stepMovement(1) : this.step(1)),
-      ArrowLeft: () => (event.shiftKey ? this.stepMovement(-1) : this.step(-1)),
+      ArrowRight: () => this.step(1),
+      ArrowLeft: () => this.step(-1),
       ArrowUp: () => this.stepLayer(1),
       ArrowDown: () => this.stepLayer(-1),
       '+': () => this.zoomBy(1 / 1.6),
@@ -1037,10 +1040,19 @@ export class TimelineEngine {
   /** A press that has not moved yet is still a click, not a drag. */
   private get dragging() {
     const gesture = this.gesture;
-    return Boolean(gesture && (gesture.kind !== 'pan' || gesture.moved));
+    return Boolean(gesture && gesture.kind !== 'scrub' && (gesture.kind !== 'pan' || gesture.moved));
+  }
+
+  /** Pile drawn under a point: its cards, or the column of the open pile. */
+  private pileAt(x: number, y: number) {
+    if (this.view !== 'works' || y < this.plotTop || y > this.plotBottom + 6) return -1;
+    const open = this.piles[this.openPile];
+    if (open && Math.abs(x - open.x) <= open.width / 2 + 10 && y >= open.openTop - 24) return this.openPile;
+    return this.piles.findIndex(pile => Math.abs(x - pile.x) <= pile.width / 2 + 2 && y >= pile.top - 4);
   }
 
   private choosePile(base: number) {
+    if (this.gesture?.kind === 'scrub') return this.gesture.pile;
     const { x, y, inside, type } = this.pointer;
     if (inside && type !== 'touch' && !this.dragging && y >= this.plotTop && y <= base + 6) {
       const open = this.piles[this.openPile];
@@ -1092,8 +1104,10 @@ export class TimelineEngine {
     // `under` is the layer below the pointer; the selected work is lifted when there is none.
     let under = -1;
     const { x, y, inside, type } = this.pointer;
-    const pointerOver = inside && type !== 'touch' && !this.dragging && Math.abs(x - pile.x) <= pile.width / 2 + 10
-      && y >= this.plotTop && y <= base + 6;
+    const scrubbing = this.gesture?.kind === 'scrub';
+    const pointerOver = scrubbing
+      ? true
+      : inside && type !== 'touch' && !this.dragging && Math.abs(x - pile.x) <= pile.width / 2 + 10 && y >= this.plotTop && y <= base + 6;
     const selected = this.selected?.kind === 'work' ? pile.items.indexOf(this.selected.index) : -1;
     if (natural <= room || n === 1) {
       offsets = [];

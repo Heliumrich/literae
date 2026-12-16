@@ -278,10 +278,8 @@
 
     <div class="timeline-controls" role="toolbar" aria-label="Navigation">
       <div class="timeline-group">
-        <button type="button" onclick={() => engine?.stepMovement(-1)} title="Mouvement précédent (⇧ ←)" aria-label="Mouvement précédent">«</button>
         <button type="button" onclick={() => engine?.step(-1)} title={`${view === 'works' ? 'Œuvre' : view === 'artists' ? 'Artiste' : 'Mouvement'} précédent (←)`} aria-label="Précédent">‹</button>
         <button type="button" onclick={() => engine?.step(1)} title={`${view === 'works' ? 'Œuvre' : view === 'artists' ? 'Artiste' : 'Mouvement'} suivant (→)`} aria-label="Suivant">›</button>
-        <button type="button" onclick={() => engine?.stepMovement(1)} title="Mouvement suivant (⇧ →)" aria-label="Mouvement suivant">»</button>
       </div>
       <div class="timeline-group">
         <button type="button" onclick={() => engine?.zoomBy(1.6)} title="Dézoomer (−)" aria-label="Dézoomer">−</button>
@@ -307,13 +305,13 @@
           <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
           <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
           <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
+          <dt>Au doigt</dt><dd>Glisser verticalement sur une pile la feuillette ; toucher l’œuvre sortie l’ouvre</dd>
           <dt>Clic sur une œuvre</dt><dd>L’ouvrir dans la visionneuse ; son titre mène à sa notice</dd>
           <dt>Clic sur un artiste ou un mouvement</dt><dd>Voir ses œuvres sur la frise</dd>
           <dt>Bande colorée</dt><dd>Cliquer un mouvement le met en évidence</dd>
           <dt>Entrée</dt><dd>Ouvrir l’œuvre choisie</dd>
           <dt>Échap</dt><dd>Désélectionner, puis retirer la mise en évidence</dd>
           <dt>← →</dt><dd>Élément précédent ou suivant</dd>
-          <dt>⇧ ← →</dt><dd>Mouvement précédent ou suivant</dd>
           <dt>↑ ↓</dt><dd>Feuilleter la pile de l’œuvre choisie</dd>
           <dt>+ − 0</dt><dd>Zoomer, dézoomer, tout voir</dd>
         </dl>
