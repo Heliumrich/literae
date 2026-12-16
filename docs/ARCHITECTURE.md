@@ -10,7 +10,8 @@ Literae privilégie la génération statique. Directus fournit les métadonnées
 | Œuvres, personnalités, prières, musique et ouvrages Directus | Build | HTML et JSON statiques |
 | Filtres, thème et visionneuse | Navigateur | JavaScript natif |
 | Lecteur des ouvrages | Navigateur | TypeScript natif + EPUB.js, sur les fiches uniquement |
-| Comparateur | Navigateur | Unique îlot Svelte |
+| Comparateur | Navigateur | Îlot Svelte |
+| Frise chronologique | Navigateur | Îlot Svelte + three.js, sur `/frise` uniquement |
 | Requête de versets et navigation | Serveur | `/api/bible/verses` |
 
 La liste des traductions est lue dans SQLite pendant le build, enrichie par `src/lib/bible-translations.ts`, puis sérialisée dans les propriétés de l’îlot. L’analyse des références bibliques se fait directement dans le navigateur. Une seule route ouvre donc la base serveur `bible.db` à l’exécution. Le mode [PWA hors ligne](PWA.md) propose séparément une copie statique versionnée de cette base, interrogée par SQLite WebAssembly dans un worker du navigateur. Les requêtes SQL et la navigation sont partagées avec la route Node dans `bible-query.ts`. Cette même route accepte aussi les paramètres PWA de vérification et de transfert ; `releases-route.ts` et `releases-server.ts` isolent ce relais GitHub côté Node. Le téléphone ne télécharge pas directement depuis GitHub.
@@ -27,11 +28,27 @@ Les listes et les fiches issues de Directus sont figées à chaque build. Après
 
 En cas d’indisponibilité temporaire de Directus, le build conserve les fallbacks prévus pour les pages principales, mais il est préférable de contrôler le nombre de pages générées avant déploiement.
 
+## Frise chronologique
+
+`/frise` est une application plein écran : un seul îlot Svelte (`src/components/timeline/`) affiche la barre d’outils, l’encadré d’information et l’aide, et confie le dessin à `src/lib/timeline/`. Les données viennent de `/frise.json`, prérendu au build à partir du catalogue Directus déjà lu pour la galerie : titre, artiste, date, mouvements résolus et clé des vignettes `/art-media/…/thumb.webp`. Aucune requête Directus n’a lieu à la consultation, hormis les portraits d’artistes.
+
+| Module | Rôle |
+|---|---|
+| `dates.ts` | Lit les dates libres des œuvres (« Vers 1450 », « entre 1440 et 1450 », « fin du XVᵉ siècle »…) en intervalle d’années, et estime la vie d’un artiste sans dates à partir de ses œuvres. |
+| `movements.ts` | Vocabulaire des périodes, des mouvements et de leurs familles de couleurs ; résolution des étiquettes Directus, voir [les étiquettes de la frise](CONTENT-TAGS.md#étiquettes-de-la-frise). |
+| `catalogue.ts` | Construit les œuvres et les artistes de la frise (héritage du mouvement de l’artiste, œuvres d’atelier). |
+| `layout.ts` | Géométrie pure : piles, tailles de cartes, couloirs, fisheye, trajectoires de caméra. Testée sans navigateur. |
+| `renderer.ts` | Couche WebGL three.js : une seule géométrie instanciée de rectangles arrondis, vue par une caméra perspective fixe. |
+| `textures.ts` | Atlas des vignettes chargées à la demande, au plus six à la fois. |
+| `engine.ts` | Caméra, gestes, piles, couloirs des artistes, vue des mouvements, bandeaux et minicarte. Ne dessine que pendant un mouvement. |
+
+La page n’a pas de pied de page et occupe la hauteur de la fenêtre sous l’en-tête. Les chunks propres à la frise (three.js compris) sont exclus du précache du comparateur hors ligne.
+
 ## Garde-fou
 
 `npm run check:static` vérifie automatiquement :
 
 - `output: "static"` dans la configuration Astro ;
 - un seul fichier avec `prerender = false` ;
-- un seul composant hydraté, le comparateur Svelte ;
+- deux composants hydratés seulement, chacun sur sa page : le comparateur et la frise ;
 - le pré-rendu explicite des catalogues JSON.

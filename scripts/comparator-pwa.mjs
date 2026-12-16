@@ -4,6 +4,29 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { TTS_ASSET_PATH, TTS_CACHE } from '../src/lib/tts/assets.mjs';
 
+/** `_astro` files a page references, followed through the imports of its scripts. */
+async function reachable(client, page) {
+  const seen = new Set();
+  let html;
+  try { html = await readFile(path.join(client, page), 'utf8'); } catch { return seen; }
+  const queue = [...html.matchAll(/\/_astro\/([\w.~-]+\.(?:js|css))/g)].map(match => match[1]);
+  while (queue.length) {
+    const name = queue.pop();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    if (!name.endsWith('.js')) continue;
+    const code = await readFile(path.join(client, '_astro', name), 'utf8');
+    for (const match of code.matchAll(/["'`](?:\.\/|\/?_astro\/)([\w.~-]+\.(?:js|css))["'`]/g)) queue.push(match[1]);
+  }
+  return seen;
+}
+
+/** `_astro` paths reached from `page` and not from `keep`. */
+async function exclusiveChunks(client, page, keep) {
+  const [only, kept] = await Promise.all([reachable(client, page), reachable(client, keep)]);
+  return new Set([...only].filter(name => !kept.has(name)).map(name => `_astro/${name}`));
+}
+
 export default function comparatorPwa() {
   let client;
   return {
@@ -20,6 +43,9 @@ export default function comparatorPwa() {
           }
         }
         await walk('_astro');
+        // The timeline island (three.js and its chunks) has no use offline in the comparator.
+        const timelineOnly = await exclusiveChunks(client, 'frise/index.html', 'scriptorium/comparateur/index.html');
+        paths.splice(0, paths.length, ...paths.filter(name => !timelineOnly.has(name)));
         await walk('fonts');
         await walk('textures');
         for (const entry of await readdir(path.join(client, 'scriptorium'))) {

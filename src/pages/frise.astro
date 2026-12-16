@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Timeline from '../components/timeline/Timeline.svelte';
+import { ART_HOME } from '../lib/site-links';
+---
+
+<BaseLayout gallery footer={false} title="À travers le temps · Frise de l’art chrétien"
+  description="La frise chronologique de l’art chrétien : les œuvres et les vies des artistes au fil des siècles, des périodes de l’histoire et des mouvements.">
+  <link slot="head" rel="preload" as="fetch" href="/frise.json" crossorigin="anonymous" />
+  <main class="timeline-page">
+    <Timeline client:only="svelte" artHome={ART_HOME}>
+      <div slot="fallback" class="timeline-fallback">
+        <h1>À travers le temps</h1>
+        <p>La frise chronologique de l’art chrétien : les œuvres et les artistes au fil des siècles et des mouvements.</p>
+        <noscript>
+          <p>Activez JavaScript pour explorer la frise, ou parcourez les <a href="/oeuvres">œuvres</a> et les <a href="/personnalites">personnalités</a>.</p>
+        </noscript>
+      </div>
+    </Timeline>
+  </main>
+</BaseLayout>
+
+<style>
+  /* The timeline is an application: it owns the whole viewport below the site header. */
+  :global(html:has(.timeline-page)),
+  :global(body:has(.timeline-page)) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .timeline-page {
+    height: calc(100dvh - var(--site-header-height));
+    min-height: 22rem;
+  }
+
+  .timeline-fallback {
+    display: grid;
+    height: 100%;
+    align-content: center;
+    justify-items: center;
+    gap: .75rem;
+    padding: 2rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .timeline-fallback h1 {
+    color: var(--text);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+  }
+
+  .timeline-fallback a { color: var(--accent); }
+</style>

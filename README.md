@@ -13,6 +13,7 @@ Literae est un atelier catholique francophone pour lire la Sainte Écriture, con
 
 - un comparateur de traductions bibliques, présenté comme un pupitre en pages vis-à-vis ;
 - une galerie d’œuvres chrétiennes reliées à leurs artistes et aux figures représentées ;
+- une frise chronologique interactive des œuvres, des artistes et des mouvements artistiques ;
 - un mémento de prières françaises et latines ;
 - une collection musicale d’albums et d’artistes, avec leurs présentations, contributions et liens d’écoute ;
 - une bibliothèque d’ouvrages EPUB avec lecteur, traductions et reprise de lecture locale ;
@@ -29,14 +30,15 @@ Le site est conçu pour être statique partout où cela est possible.
 | Catalogues de filtrage | JSON statique généré au build | Astro + JavaScript natif |
 | Thème, filtres et visionneuse | Dans le navigateur, sans framework | TypeScript |
 | Lecteur EPUB | Chargé sur les fiches de livres | TypeScript natif + EPUB.js |
-| Comparateur biblique | Unique îlot hydraté | Svelte |
+| Comparateur biblique | Îlot hydraté | Svelte |
+| Frise chronologique de la galerie | Îlot chargé sur sa seule page | Svelte + three.js (WebGL) |
 | Lecture des versets et navigation | Unique route serveur | Node.js + SQLite |
 
 Les métadonnées éditoriales de Directus sont lues pendant `npm run build`. Une modification de notice devient donc publique au prochain build, sans requête de métadonnées lors de la consultation des pages. Directus sert les EPUB et leurs couvertures. Un relais distinct sert les aperçus et les tuiles de la galerie.
 
 La page du comparateur est elle aussi prérendue. La liste des traductions et l’index des livres et chapitres sont extraits de SQLite au build et transmis à l’îlot Svelte. Le sélecteur de passage présente les livres par Testament, puis leurs chapitres, sans requête avant le choix du chapitre à lire. Seul `/api/bible/verses` ouvre `bible.db` à l’exécution.
 
-Le script `npm run check:static` protège cette frontière : il échoue si une seconde route devient dynamique, si un autre îlot est hydraté ou si un catalogue JSON cesse d’être prérendu. Le détail est documenté dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Le script `npm run check:static` protège cette frontière : il échoue si une seconde route devient dynamique, si un îlot non déclaré est hydraté ou si un catalogue JSON cesse d’être prérendu. Le détail est documenté dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Prérequis
 
@@ -165,7 +167,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 ├── public/                  icônes, textures et polices locales
 ├── scripts/                 garde-fous du dépôt
 └── src/
-    ├── components/          composants Astro et îlot Svelte
+    ├── components/          composants Astro et îlots Svelte
     ├── layouts/             structure HTML partagée
     ├── lib/                 Directus, Bible, catalogues et utilitaires
     ├── pages/               routes Astro et unique endpoint serveur
@@ -183,6 +185,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 | `/art` | Accueil local de la galerie |
 | `/oeuvres` et `/oeuvres/[slug]` | Catalogue et fiches d’œuvres |
 | `/personnalites` et `/personnalites/[slug]` | Catalogue et notices biographiques |
+| `/frise` | Frise chronologique des œuvres, des artistes et des mouvements |
 | `/prieres` et `/prieres/[slug]` | Mémento et lectures bilingues |
 | `/calendrier` | Calendrier liturgique, espace réservé |
 | `/musique` | Accueil de la collection musicale |

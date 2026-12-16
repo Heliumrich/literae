@@ -10,12 +10,33 @@ import {
   fetchArtistsList,
   getArtworkTitle,
 } from "../../lib/directus";
+import { MOVEMENTS, movementColor, rgbCss } from "../../lib/timeline/movements";
 
 const people = await fetchArtistsList();
 const artworks = await fetchArtworkCatalog();
 const featured = selectFeaturedArtwork(artworks, GALLERY_FEATURED_ARTWORK_SLUG);
 const latest = artworks.slice(0, 8);
 const featuredImage = artworkHeroImage(featured);
+
+// A quiet preview of the timeline: one segment per movement, on the centuries of the collection.
+const PREVIEW = { start: 1250, end: 1950 };
+const previewLanes: number[] = [];
+const preview = MOVEMENTS.filter(item => item.end > PREVIEW.start && item.start < PREVIEW.end)
+  .sort((a, b) => a.start - b.start)
+  .map(item => {
+    const start = Math.max(item.start, PREVIEW.start);
+    const end = Math.min(item.end, PREVIEW.end);
+    let lane = previewLanes.findIndex(last => last <= start);
+    if (lane < 0) lane = previewLanes.push(0) - 1;
+    previewLanes[lane] = end;
+    const width = PREVIEW.end - PREVIEW.start;
+    return {
+      label: item.label,
+      style: `left:${((start - PREVIEW.start) / width) * 100}%;width:${((end - start) / width) * 100}%;--lane:${lane};` +
+        `--light:${rgbCss(movementColor(item.id, 'light'))};--dark:${rgbCss(movementColor(item.id, 'dark'))}`,
+    };
+  });
+const previewCenturies = [1300, 1400, 1500, 1600, 1700, 1800, 1900];
 ---
 
 <BaseLayout gallery title="Art chrétien" description="Explorez le cabinet d’art chrétien de Literae. Retrouvez les tableaux, fresques et sculptures, leurs artistes et les figures qu’ils représentent.">
@@ -29,7 +50,10 @@ const featuredImage = artworkHeroImage(featured);
             Une collection d’œuvres chrétiennes à regarder lentement, accompagnées
             de leurs artistes, de leur histoire et des figures qu’elles représentent.
           </p>
-          <a href="/oeuvres" class="editorial-button">Parcourir les œuvres <span aria-hidden="true">→</span></a>
+          <div class="art-actions">
+            <a href="/oeuvres" class="editorial-button">Parcourir les œuvres <span aria-hidden="true">→</span></a>
+            <a href="/frise" class="editorial-button-secondary">À travers le temps <span aria-hidden="true">→</span></a>
+          </div>
         </div>
 
         <div class="art-hero-image artwork-hero-media">
@@ -89,6 +113,21 @@ const featuredImage = artworkHeroImage(featured);
         <p>Artistes, saints, souverains et écrivains</p>
         <span>{people.length} <small>{people.length > 1 ? "notices" : "notice"}</small></span>
       </a>
+      <a href="/frise" class="art-timeline">
+        <div>
+          <p class="eyebrow">La frise · {MOVEMENTS.length} mouvements</p>
+          <h2>À travers le temps</h2>
+          <p>Les œuvres et les vies des artistes au fil des siècles, des périodes de l’histoire et des mouvements.</p>
+        </div>
+        <div class="art-timeline-preview" aria-hidden="true">
+          <div class="art-timeline-bars" style={`--lanes:${previewLanes.length}`}>
+            {preview.map(item => <i style={item.style} title={item.label}></i>)}
+          </div>
+          <div class="art-timeline-axis">
+            {previewCenturies.map(year => <span style={`left:${((year - PREVIEW.start) / (PREVIEW.end - PREVIEW.start)) * 100}%`}>{year}</span>)}
+          </div>
+        </div>
+      </a>
     </section>
 
   </main>
@@ -124,8 +163,10 @@ const featuredImage = artworkHeroImage(featured);
     font-size: clamp(.9rem, 1.7svh, 1.16rem);
   }
 
-  .art-hero-copy .editorial-button {
-    align-self: flex-start;
+  .art-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
     margin-top: clamp(.75rem, 2svh, 2.2rem);
   }
 
@@ -174,6 +215,72 @@ const featuredImage = artworkHeroImage(featured);
     padding-right: 0;
     padding-left: 3rem;
     border-left: 1px solid var(--border);
+  }
+
+  .art-gateways > a + a.art-timeline {
+    display: grid;
+    align-items: center;
+    gap: 1.5rem 3rem;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    padding-right: 0;
+    padding-left: 0;
+    border-top: 0;
+    border-left: 0;
+  }
+
+  .art-timeline > div > p:not(.eyebrow) {
+    max-width: 34rem;
+    margin-top: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .art-timeline-preview {
+    padding-top: 1.5rem;
+  }
+
+  .art-timeline-bars {
+    position: relative;
+    height: calc(var(--lanes) * 13px);
+  }
+
+  .art-timeline-bars i {
+    position: absolute;
+    top: calc(var(--lane) * 13px);
+    height: 9px;
+    border-radius: 3px;
+    /* Quiet until the block is pointed at: the movements then take their colours. */
+    background: color-mix(in oklab, var(--light) 45%, var(--bg-secondary));
+    transition: transform 220ms ease, background-color 220ms ease;
+    transform-origin: left center;
+  }
+
+  :global([data-theme="dark"]) .art-timeline-bars i { background: color-mix(in oklab, var(--dark) 45%, var(--bg-secondary)); }
+
+  .art-timeline:hover .art-timeline-bars i,
+  .art-timeline:focus-visible .art-timeline-bars i { background: var(--light); transform: scaleY(1.25); }
+
+  :global([data-theme="dark"]) .art-timeline:hover .art-timeline-bars i,
+  :global([data-theme="dark"]) .art-timeline:focus-visible .art-timeline-bars i { background: var(--dark); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .art-timeline-bars i { transition: none; }
+  }
+
+  .art-timeline-axis {
+    position: relative;
+    height: 1.4rem;
+    margin-top: .5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .art-timeline-axis span {
+    position: absolute;
+    top: .3rem;
+    color: var(--text-subtle);
+    font-family: var(--type-ui);
+    font-size: .68rem;
+    transform: translateX(-50%);
   }
 
   .art-gateways h2 {
@@ -233,7 +340,17 @@ const featuredImage = artworkHeroImage(featured);
 
   }
 
+  @media (max-width: 1100px) {
+    .art-actions { gap: .4rem; }
+    .art-actions a { padding-inline: .7rem; font-size: .72rem; letter-spacing: .03em; }
+  }
+
+  @media (max-width: 900px) {
+    .art-gateways > a + a.art-timeline { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 600px) {
+    .art-actions a { flex: 1; gap: .3rem; padding: .4rem; line-height: 1.25; text-align: center; }
     .art-gateways {
       grid-template-columns: 1fr;
     }
@@ -261,6 +378,7 @@ const featuredImage = artworkHeroImage(featured);
 
   @media (orientation: landscape) and (max-height: 600px) {
     .art-hero-copy { padding-block: 1rem; }
+    .art-actions a { flex: 1; min-height: 2.5rem; padding: .25rem; line-height: 1.15; text-align: center; }
     .art-hero h1 { margin-top: .5rem; }
   }
 
@@ -268,7 +386,7 @@ const featuredImage = artworkHeroImage(featured);
     .art-hero-copy { padding: .25rem 1rem .25rem 0; }
     .art-hero h1 { font-size: clamp(1.5rem, 8svh, 2rem); }
     .art-hero-copy > p:not(.eyebrow) { margin-top: .5rem; font-size: .85rem; line-height: 1.4; }
-    .art-hero-copy .editorial-button { margin-top: .5rem; }
+    .art-actions { margin-top: .5rem; }
   }
 
 </style>

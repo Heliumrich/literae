@@ -246,6 +246,21 @@ function openLightbox(element: HTMLElement) {
   revealLightbox();
 }
 
+/** Opens the viewer on a list built by a script (the timeline), without a DOM gallery. */
+export function openLightboxItems(items: LightboxItem[], start: number, opener: HTMLElement | null = null) {
+  if (document.getElementById('lightbox')?.hidden === false) return;
+  gallery = items.filter(item => item.dzi);
+  const current = items[start];
+  index = Math.max(0, gallery.findIndex(item => item === current));
+  if (!gallery.length) return;
+  detail = false;
+  trigger = opener;
+  if (!history.state?.literaeLightbox) {
+    history.pushState({ ...history.state, literaeLightbox: true }, '');
+  }
+  revealLightbox();
+}
+
 function revealLightbox() {
   previousOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';

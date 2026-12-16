@@ -19,7 +19,7 @@ test('les sitemaps, les routes et les métadonnées du HTML livré concordent', 
     ]],
     ['/sitemap-art.xml', 'https://art.literae.ch', [
       '/', '/oeuvres', '/oeuvres/veronese-noces-cana', '/personnalites/raphael',
-      '/personnalites/gustave-dore/page/2', '/personnalites/Gustave%20Brion',
+      '/personnalites/gustave-dore/page/2', '/personnalites/Gustave%20Brion', '/frise',
     ]],
   ] as const;
   const descriptions = new Set<string>();
