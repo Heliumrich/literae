@@ -15,8 +15,6 @@ export default function comparatorPwa() {
         async function walk(relative) {
           for (const entry of await readdir(path.join(client, relative), { withFileTypes: true })) {
             const name = path.posix.join(relative, entry.name);
-            // Leave the gallery island out of the offline Bible app.
-            if (/^_astro\/(?:Timeline\.[^/]+\.js|frise\.[^/]+\.css)$/.test(name)) continue;
             if (entry.isDirectory()) await walk(name);
             else if (!name.endsWith('.map')) paths.push(name);
           }

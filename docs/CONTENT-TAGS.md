@@ -11,9 +11,3 @@
 | `musical_artists` | Répertoire et période auxquels l’artiste ou l’ensemble est associé. Les activités précises se renseignent dans `types`. |
 | `albums` | Répertoire, période et caractère de l’enregistrement. Exemples `Musique Chorale`, `Musique Baroque`, `Polyphonie`. Les contributions des artistes se renseignent dans les rôles de l’album. |
 | `books` | Genre, domaine ou tradition auxquels appartient l’ouvrage. Exemples `Patristique`, `Exégèse`, `Vie chrétienne`. |
-
-## Frise de la galerie
-
-Le [vocabulaire de la frise](../src/lib/timeline/movements.ts) distingue les libellés des mouvements (premier argument de `movement`) des variantes déjà présentes dans Directus. Pour le nettoyage des tags, privilégier ces libellés communs aux œuvres et aux artistes. Les périodes historiques servent de repères de navigation indépendants.
-
-Renseigner le style de création attesté. Un sujet médiéval peint en 1900 ne justifie pas le tag `Art médiéval`. Les tags de sujet, d’école géographique et de technique restent utiles au catalogue. La frise privilégie les mouvements de l’œuvre et, à défaut, indique ceux de l’artiste pour les œuvres sans astérisque. La seule date ne suffit jamais à attribuer un mouvement.

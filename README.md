@@ -29,7 +29,7 @@ Le site est conçu pour être statique partout où cela est possible.
 | Catalogues de filtrage | JSON statique généré au build | Astro + JavaScript natif |
 | Thème, filtres et visionneuse | Dans le navigateur, sans framework | TypeScript |
 | Lecteur EPUB | Chargé sur les fiches de livres | TypeScript natif + EPUB.js |
-| Comparateur biblique et frise chronologique | Un îlot hydraté sur chaque page | Svelte |
+| Comparateur biblique | Unique îlot hydraté | Svelte |
 | Lecture des versets et navigation | Unique route serveur | Node.js + SQLite |
 
 Les métadonnées éditoriales de Directus sont lues pendant `npm run build`. Une modification de notice devient donc publique au prochain build, sans requête de métadonnées lors de la consultation des pages. Directus sert les EPUB et leurs couvertures. Un relais distinct sert les aperçus et les tuiles de la galerie.
@@ -165,7 +165,7 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 ├── public/                  icônes, textures et polices locales
 ├── scripts/                 garde-fous du dépôt
 └── src/
-    ├── components/          composants Astro et îlots Svelte
+    ├── components/          composants Astro et îlot Svelte
     ├── layouts/             structure HTML partagée
     ├── lib/                 Directus, Bible, catalogues et utilitaires
     ├── pages/               routes Astro et unique endpoint serveur
@@ -181,7 +181,6 @@ La PWA continue à proposer séparément les nouvelles releases à l’utilisate
 | `/scriptorium/comparateur` | Comparateur biblique |
 | `/scriptorium/bibliotheque` et `/scriptorium/bibliotheque/[slug]` | Catalogue des ouvrages et lecteur EPUB |
 | `/art` | Accueil local de la galerie |
-| `/frise` | À travers le temps, frise des œuvres et des artistes |
 | `/oeuvres` et `/oeuvres/[slug]` | Catalogue et fiches d’œuvres |
 | `/personnalites` et `/personnalites/[slug]` | Catalogue et notices biographiques |
 | `/prieres` et `/prieres/[slug]` | Mémento et lectures bilingues |

@@ -5,10 +5,7 @@ import process from "node:process";
 const ROOT = process.cwd();
 const SOURCE = path.join(ROOT, "src");
 const ALLOWED_DYNAMIC_ROUTE = "src/pages/api/bible/verses.ts";
-const ISLANDS = new Map([
-  ['src/pages/scriptorium/comparateur.astro', /<Comparator\b[^>]*client:only=["']svelte["']/],
-  ['src/pages/frise.astro', /<Timeline\b[^>]*client:load\b/],
-]);
+const ALLOWED_ISLAND = "src/pages/scriptorium/comparateur.astro";
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -46,14 +43,15 @@ const islands = contents.flatMap(({ file, source }) =>
   [...source.matchAll(/client:(?:load|idle|visible|media|only)/g)].map(() => file),
 );
 
-for (const file of islands) {
-  if (!ISLANDS.has(file)) errors.push(`Îlot inattendu dans ${file}`);
+if (islands.length !== 1 || islands[0] !== ALLOWED_ISLAND) {
+  errors.push(
+    `Îlot hydraté attendu: ${ALLOWED_ISLAND}; trouvés: ${islands.join(", ") || "aucun"}`,
+  );
 }
-for (const [file, component] of ISLANDS) {
-  const page = contents.find(item => item.file === file)?.source || "";
-  if (islands.filter(path => path === file).length !== 1 || !component.test(page)) {
-    errors.push(`Îlot Svelte absent, dupliqué ou incorrect dans ${file}`);
-  }
+
+const comparatorPage = contents.find(({ file }) => file === ALLOWED_ISLAND)?.source || "";
+if (!/<Comparator\b[^>]*client:only=["']svelte["']/.test(comparatorPage)) {
+  errors.push("Le comparateur doit rester l’unique îlot Svelte avec client:only=\"svelte\".");
 }
 
 for (const { file, source } of contents.filter(({ file }) => file.endsWith(".json.ts"))) {
@@ -74,6 +72,6 @@ if (errors.length) {
 }
 
 console.log("Frontière statique vérifiée:");
-console.log(`- ${ISLANDS.size} îlots Svelte: ${islands.join(", ")}`);
+console.log(`- 1 îlot Svelte: ${ALLOWED_ISLAND}`);
 console.log(`- 1 route serveur: ${ALLOWED_DYNAMIC_ROUTE}`);
 console.log("- catalogues JSON prérendus au build");
