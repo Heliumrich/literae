@@ -678,6 +678,13 @@ export class TimelineEngine {
   private onTap(point: { x: number; y: number }, type: string) {
     this.pointer = { ...point, inside: type === 'mouse', type };
     const target = this.hitTest(point);
+    const pulled = type === 'mouse' && this.hover?.kind === 'work' && this.nodes[this.hover.index].pile === this.openPile
+      ? this.hover : null;
+    if (pulled) {
+      this.select(pulled);
+      this.callbacks.open(pulled);
+      return;
+    }
     if (!target) {
       this.select(null);
       return;
@@ -690,7 +697,7 @@ export class TimelineEngine {
       return;
     }
     // A work opens in the viewer and stays selected behind it; an artist or a movement shows
-    // its works.
+    // its works. In an open pile, the layer pulled out under the pointer is the one opened.
     const chosen = target.target;
     if (chosen.kind === 'work') this.select(chosen);
     this.callbacks.open(chosen);
@@ -1134,9 +1141,11 @@ export class TimelineEngine {
       const unit = length / (n - 1);
       const trackStart = base - sizes[0][1];
       const trackEnd = base - room + tallest / 2;
-      const at = pointerOver
-        ? (y >= trackStart ? 0 : clamp((trackStart - y) / Math.max(1, trackStart - trackEnd), 0, 1) * length)
-        : Math.max(0, selected) * unit;
+      // A mouse pulls out the layer centred on the pointer, the front card keeping the lower half
+      // of its own height; a finger reads it above itself and runs through the whole column.
+      const at = !pointerOver ? Math.max(0, selected) * unit
+        : scrubbing ? (y >= trackStart ? 0 : clamp((trackStart - y) / Math.max(1, trackStart - trackEnd), 0, 1) * length)
+          : clamp(base - y - sizes[0][1] / 2, 0, length);
       if (pointerOver) under = Math.round(at / unit);
       const strength = Math.min(14, Math.max(0, (tallest * 0.92) / unit - 1));
       offsets = pile.items.map((_, i) => fisheye(i * unit, at, length, strength));
