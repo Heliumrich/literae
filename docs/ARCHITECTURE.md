@@ -30,7 +30,7 @@ En cas d’indisponibilité temporaire de Directus, le build conserve les fallba
 
 ## Frise chronologique
 
-`/frise` est une application plein écran : un seul îlot Svelte (`src/components/timeline/`) affiche la barre d’outils, l’encadré d’information et l’aide, et confie le dessin à `src/lib/timeline/`. Les données viennent de `/frise.json`, prérendu au build à partir du catalogue Directus déjà lu pour la galerie : titre, artiste, date, mouvements résolus et clé des vignettes `/art-media/…/thumb.webp`. Aucune requête Directus n’a lieu à la consultation, hormis les portraits d’artistes.
+`/frise` est une application plein écran : un seul îlot Svelte (`src/components/timeline/`) affiche la barre d’outils, l’étiquette de survol, la fiche de l’élément choisi (à droite, ou en volet sur mobile) et l’aide, et confie le dessin à `src/lib/timeline/`. Les données viennent de `/frise.json`, prérendu au build à partir du catalogue Directus déjà lu pour la galerie : titre, artiste, date, mouvements résolus et clé des vignettes `/art-media/…/thumb.webp`. Aucune requête Directus n’a lieu à la consultation, hormis les portraits d’artistes.
 
 | Module | Rôle |
 |---|---|

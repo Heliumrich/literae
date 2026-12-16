@@ -15,13 +15,19 @@ export type Target =
   | { kind: 'artist'; index: number }
   | { kind: 'movement'; id: string };
 export type Anchor = { x: number; y: number; w: number; h: number };
-export type CardState = { target: Target; anchor: Anchor; pinned: boolean } | null;
+/** What the pointer is over: the item's on-screen box and the pointer position (stage pixels). */
+export type HoverState = { target: Target; rect: Anchor; x: number; y: number; hint?: 'open' | 'focus' | 'unfocus' } | null;
 
 export type EngineCallbacks = {
-  card(state: CardState): void;
+  /** Pointer hover only (mouse or pen), never touch. */
+  hover(state: HoverState): void;
+  /** The selected item, shown in the side panel or the bottom sheet. */
+  selection(target: Target | null): void;
   focus(focus: Focus): void;
   range(range: { start: number; end: number }): void;
   open(target: Target): void;
+  /** Top of the bands under the plot (movement strip, eras, axis, overview). */
+  layout(bands: { top: number }): void;
 };
 
 type Rgb = number[];
@@ -44,7 +50,7 @@ type WorkNode = {
   rect: Anchor | null;
 };
 
-type Pile = { bin: number; items: number[]; x: number; top: number; rise: number; width: number };
+type Pile = { bin: number; items: number[]; x: number; top: number; rise: number; width: number; openTop: number };
 
 type ArtistNode = { index: number; artist: TimelineArtist; lane: number; rect: Anchor | null };
 
@@ -70,6 +76,10 @@ const css = (rgb: Rgb, alpha = 1) =>
 
 export function thumbUrl(key: string) {
   return `/art-media/${key}/thumb.webp`;
+}
+
+export function previewUrl(key: string) {
+  return `/art-media/${key}/preview.webp`;
 }
 
 export class TimelineEngine {
@@ -132,11 +142,16 @@ export class TimelineEngine {
     | { kind: 'overview'; offset: number }
     | null = null;
   private hover: Target | null = null;
+  private hoverHint: 'focus' | 'unfocus' | undefined;
+  private lastHover: Target | null = null;
   private selected: Target | null = null;
   private hits: Hit[] = [];
   private workOrder: number[] = [];
-  private cardKey = '';
+  private hoverKey = '';
+  private selectionKey = '';
   private rangeKey = '';
+  /** Room taken by the side panel (right) or the bottom sheet (bottom), in stage pixels. */
+  private insets = { right: 0, bottom: 0 };
 
   // Frame.
   private sprites: Sprite[] = [];
@@ -262,8 +277,9 @@ export class TimelineEngine {
   }
 
   flyToRange(start: number, end: number) {
-    const span = clamp((end - start) * 1.18, MIN_SPAN * 2, MAX_SPAN);
-    this.flyTo({ center: (start + end) / 2, span });
+    const share = Math.max(0.3, (this.width - this.insets.right) / this.width);
+    const span = clamp((end - start) * 1.18 / share, MIN_SPAN * 2, MAX_SPAN);
+    this.flyTo({ center: this.visibleCenter((start + end) / 2, span), span });
   }
 
   /** Previous or next item of the current view, in chronological order. */
@@ -298,9 +314,8 @@ export class TimelineEngine {
 
   select(target: Target | null, fly = false) {
     this.selected = target;
-    this.hover = null;
     if (target && fly) this.bringIntoView(target);
-    this.cardKey = '';
+    else if (target) this.keepVisible(target);
     this.invalidate();
   }
 
@@ -309,14 +324,15 @@ export class TimelineEngine {
     else if (this.focus) this.setFocus(null, false);
   }
 
-  /** Keeps a target highlighted while the pointer is over its information panel. */
-  hold(target: Target | null) {
-    this.holding = Boolean(target);
-    if (target) this.hover = target;
-    else if (!this.pointer.inside) this.hover = null;
+  /** Space covered by the side panel or the bottom sheet: piles rest above the sheet, and the
+   * selection is kept out from under the panel. */
+  setInsets(insets: { right: number; bottom: number }) {
+    if (insets.right === this.insets.right && insets.bottom === this.insets.bottom) return;
+    this.insets = { ...insets };
+    this.layoutRegions();
+    if (this.selected) this.keepVisible(this.selected);
     this.invalidate();
   }
-  private holding = false;
 
   refreshTheme() {
     this.readTheme();
@@ -419,7 +435,9 @@ export class TimelineEngine {
     this.stripTop = this.eraTop - strip;
     // The top band, under the floating controls, names the centuries; piles never rise into it.
     this.plotTop = this.compact ? 46 : 54;
-    this.plotBottom = this.stripTop - 6;
+    // A bottom sheet covers the bands: the piles then rest on its edge.
+    this.plotBottom = Math.max(this.plotTop + 120, Math.min(this.stripTop - 6, this.height - this.insets.bottom - 10));
+    this.callbacks.layout({ top: this.view === 'movements' ? this.eraTop : this.stripTop });
     this.invalidate();
   }
 
@@ -678,8 +696,8 @@ export class TimelineEngine {
     }
     const chosen = target.target;
     const again = this.selected && this.sameTarget(this.selected, chosen);
-    if (chosen.kind === 'work' && (type === 'mouse' || again)) {
-      this.select(chosen);
+    // A first click shows the item in the panel; a second click on a work opens the viewer.
+    if (chosen.kind === 'work' && again) {
       this.callbacks.open(chosen);
       return;
     }
@@ -687,7 +705,7 @@ export class TimelineEngine {
       this.setFocus({ kind: 'movement', id: chosen.id });
       return;
     }
-    this.select(again && chosen.kind === 'artist' ? chosen : chosen);
+    this.select(chosen);
   }
 
   private onDoubleClick(event: MouseEvent) {
@@ -777,26 +795,70 @@ export class TimelineEngine {
     return [...MOVEMENTS].sort((a, b) => a.start - b.start).map(item => ({ kind: 'movement', id: item.id }));
   }
 
+  /** Camera center that puts `year` in the middle of the part of the stage left by the panel. */
+  private visibleCenter(year: number, span: number) {
+    return year + (this.insets.right / 2) * span / this.width;
+  }
+
+  /** Years shown outside the panel, with a margin on both sides. */
+  private visibleYears(margin: number) {
+    const span = this.camera.span;
+    const left = this.camera.center - span / 2;
+    const right = left + span * (this.width - this.insets.right) / this.width;
+    return { left: left + span * margin, right: right - span * margin };
+  }
+
   private bringIntoView(target: Target) {
+    const visible = this.visibleYears(0.12);
     if (target.kind === 'work') {
       const year = this.nodes[target.index].mid;
       if (!Number.isFinite(year)) return;
       // Step at a zoom where cards are large enough to be read.
-      const span = Math.min(this.goal.span, this.width / 4.2);
-      const left = this.camera.center - this.camera.span / 2 + this.camera.span * 0.12;
-      const right = this.camera.center + this.camera.span / 2 - this.camera.span * 0.12;
-      if (span < this.goal.span * 0.95 || year < left || year > right) this.flyTo({ center: year, span });
+      const span = Math.min(this.goal.span, (this.width - this.insets.right) / 4.2 * this.width / Math.max(1, this.width - this.insets.right));
+      if (span < this.goal.span * 0.95 || year < visible.left || year > visible.right) this.flyTo({ center: this.visibleCenter(year, span), span });
     } else if (target.kind === 'artist') {
       const artist = this.data.artists[target.index];
       const life = artist.end! - artist.start!;
-      const span = Math.max(Math.min(this.goal.span, 400), life * 1.8);
-      if (artist.start! < this.camera.center - this.camera.span / 2 || artist.end! > this.camera.center + this.camera.span / 2 || span < this.goal.span * 0.95) {
-        this.flyTo({ center: (artist.start! + artist.end!) / 2, span });
+      const span = Math.max(Math.min(this.goal.span, 400), life * 1.8 * this.width / Math.max(1, this.width - this.insets.right));
+      if (artist.start! < visible.left || artist.end! > visible.right || span < this.goal.span * 0.95) {
+        this.flyTo({ center: this.visibleCenter((artist.start! + artist.end!) / 2, span), span });
       }
     } else {
       const item = MOVEMENT_BY_ID.get(target.id)!;
       this.flyToRange(item.start, Math.min(item.end, 2026));
     }
+  }
+
+  /** Slides the view, without zooming, when the panel would hide the selected item. */
+  private keepVisible(target: Target) {
+    if (!this.insets.right) return;
+    let x0: number;
+    let x1: number;
+    if (target.kind === 'work') {
+      const rect = this.nodes[target.index].rect;
+      const mid = this.nodes[target.index].mid;
+      if (!rect && !Number.isFinite(mid)) return;
+      x0 = rect ? rect.x : this.yearToX(mid) - 40;
+      x1 = rect ? rect.x + rect.w : this.yearToX(mid) + 40;
+    } else if (target.kind === 'artist') {
+      const artist = this.data.artists[target.index];
+      x0 = this.yearToX(artist.start!);
+      x1 = Math.min(this.yearToX(artist.end!), x0 + 240);
+    } else {
+      const item = MOVEMENT_BY_ID.get(target.id)!;
+      x0 = this.yearToX(item.start);
+      x1 = Math.min(this.yearToX(Math.min(item.end, 2026)), x0 + 240);
+    }
+    const limit = this.width - this.insets.right - 24;
+    if (x1 <= limit) return;
+    const shift = Math.min(x1 - limit, Math.max(0, x0 - 24));
+    if (shift <= 0) return;
+    this.flight = null;
+    this.anchor = null;
+    this.velocity = 0;
+    this.goal.center += shift / this.pxPerYear;
+    this.constrainGoal();
+    this.invalidate();
   }
 
   private hitTest(point: { x: number; y: number }): Hit | null {
@@ -821,6 +883,11 @@ export class TimelineEngine {
     this.spriteCount = 0;
     this.texts = [];
     this.hits = [];
+    // Hover is recomputed from the pointer on every frame, so it never outlives what is under it.
+    // Bars drawn before their hover is known use the previous frame's.
+    this.lastHover = this.hover;
+    this.hover = null;
+    this.hoverHint = undefined;
     this.textureMotion = false;
     this.textures.begin();
 
@@ -876,16 +943,26 @@ export class TimelineEngine {
   }
 
   private publish() {
-    const target = this.hover ?? this.selected;
-    let state: CardState = null;
-    if (target) {
-      const anchor = this.anchorOf(target);
-      if (anchor) state = { target, anchor, pinned: !this.hover || Boolean(this.selected && this.sameTarget(target, this.selected)) };
+    const pointed = this.pointer.inside && this.pointer.type !== 'touch' && !this.dragging;
+    const hover: HoverState = pointed && this.hover ? {
+      target: this.hover, rect: this.anchorOf(this.hover) ?? { x: this.pointer.x, y: this.pointer.y, w: 0, h: 0 },
+      x: this.pointer.x, y: this.pointer.y,
+      hint: this.hoverHint ?? (this.hover.kind === 'work' && this.selected && this.sameTarget(this.hover, this.selected) ? 'open' : undefined),
+    } : null;
+    const box = hover?.rect;
+    const hoverKey = hover && box
+      ? `${JSON.stringify(hover.target)}|${Math.round(hover.x)}|${Math.round(hover.y)}|${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}|${hover.hint ?? ''}`
+      : '';
+    if (hoverKey !== this.hoverKey) {
+      // Highlights drawn before the hover was known (movement bars) need one more frame.
+      if (hoverKey.split('|')[0] !== this.hoverKey.split('|')[0]) this.invalidate();
+      this.hoverKey = hoverKey;
+      this.callbacks.hover(hover);
     }
-    const key = state ? `${JSON.stringify(state.target)}|${Math.round(state.anchor.x)}|${Math.round(state.anchor.y)}|${Math.round(state.anchor.w)}|${Math.round(state.anchor.h)}|${state.pinned}` : '';
-    if (key !== this.cardKey) {
-      this.cardKey = key;
-      this.callbacks.card(state);
+    const selectionKey = this.selected ? JSON.stringify(this.selected) : '';
+    if (selectionKey !== this.selectionKey) {
+      this.selectionKey = selectionKey;
+      this.callbacks.selection(this.selected);
     }
     const start = Math.round(this.camera.center - this.camera.span / 2);
     const end = Math.round(this.camera.center + this.camera.span / 2);
@@ -896,6 +973,7 @@ export class TimelineEngine {
     }
   }
 
+  /** On-screen box of an item, as drawn in the last frame. */
   private anchorOf(target: Target): Anchor | null {
     if (target.kind === 'work') return this.nodes[target.index].rect;
     if (target.kind === 'artist') return this.artistNodes[target.index].rect;
@@ -947,7 +1025,7 @@ export class TimelineEngine {
       // The best ranked work, among those matching the focus, covers the pile.
       items: items.sort((a, b) => Number(this.matchesWork(this.nodes[b].work)) - Number(this.matchesWork(this.nodes[a].work))
         || this.nodes[a].work.rank - this.nodes[b].work.rank),
-      x: 0, top: 0, rise: 0, width: 0,
+      x: 0, top: 0, rise: 0, width: 0, openTop: 0,
     }));
     this.piles.forEach((pile, p) => pile.items.forEach(index => { this.nodes[index].pile = p; }));
     if (this.openPile >= this.piles.length) this.openPile = -1;
@@ -1028,13 +1106,18 @@ export class TimelineEngine {
   }
 
   /** The pile under the pointer opens; a selected work keeps its pile open. */
+  /** A press that has not moved yet is still a click, not a drag. */
+  private get dragging() {
+    const gesture = this.gesture;
+    return Boolean(gesture && (gesture.kind !== 'pan' || gesture.moved));
+  }
+
   private choosePile(base: number) {
-    const { x, y, inside } = this.pointer;
-    const dragging = this.gesture?.kind === 'pan' && this.gesture.moved || this.gesture?.kind === 'pinch' || this.gesture?.kind === 'overview';
-    if (this.holding && this.hover?.kind === 'work') return this.nodes[this.hover.index].pile;
-    if (inside && !dragging && y >= this.plotTop && y <= base + 6) {
+    const { x, y, inside, type } = this.pointer;
+    if (inside && type !== 'touch' && !this.dragging && y >= this.plotTop && y <= base + 6) {
       const open = this.piles[this.openPile];
-      if (open && Math.abs(x - open.x) <= open.width / 2 + 10 && y >= this.plotTop) return this.openPile;
+      // An open column stays open over its own height, not over the empty plot above a short pile.
+      if (open && Math.abs(x - open.x) <= open.width / 2 + 10 && y >= open.openTop - 24) return this.openPile;
       const found = this.piles.findIndex(pile =>
         Math.abs(x - pile.x) <= pile.width / 2 + 2 && y >= pile.top - 4);
       if (found >= 0) return found;
@@ -1078,8 +1161,12 @@ export class TimelineEngine {
     const gap = 8;
     const natural = sizes.reduce((sum, size) => sum + size[1] + gap, 0);
     let offsets: number[];
-    let focus = -1;
-    const pointerOver = this.pointer.inside && Math.abs(this.pointer.x - pile.x) <= pile.width / 2 + 10;
+    // `under` is the layer below the pointer; the selected work is lifted when there is none.
+    let under = -1;
+    const { x, y, inside, type } = this.pointer;
+    const pointerOver = inside && type !== 'touch' && !this.dragging && Math.abs(x - pile.x) <= pile.width / 2 + 10
+      && y >= this.plotTop && y <= base + 6;
+    const selected = this.selected?.kind === 'work' ? pile.items.indexOf(this.selected.index) : -1;
     if (natural <= room || n === 1) {
       offsets = [];
       let sum = 0;
@@ -1087,25 +1174,25 @@ export class TimelineEngine {
         offsets.push(sum);
         sum += size[1] + gap;
       }
+      pile.openTop = base - (offsets[n - 1] + sizes[n - 1][1]);
       if (pointerOver) {
-        const from = base - this.pointer.y;
-        focus = offsets.findLastIndex(offset => offset <= from);
-        if (focus >= 0 && from > offsets[focus] + sizes[focus][1]) focus = -1;
+        const from = base - y;
+        under = offsets.findLastIndex(offset => offset <= from);
+        if (under >= 0 && from > offsets[under] + sizes[under][1]) under = -1;
       }
     } else {
       // Mille-feuille: layers share the height; the one under the pointer is spread open.
       const length = room - tallest;
       const unit = length / (n - 1);
-      const selected = this.selected?.kind === 'work' ? pile.items.indexOf(this.selected.index) : -1;
       const at = pointerOver
-        ? clamp(base - this.pointer.y - tallest / 2, 0, length)
+        ? clamp(base - y - tallest / 2, 0, length)
         : Math.max(0, selected) * unit;
-      focus = Math.round(at / unit);
+      if (pointerOver) under = Math.round(at / unit);
       const strength = Math.min(14, Math.max(0, (tallest * 0.92) / unit - 1));
       offsets = pile.items.map((_, i) => fisheye(i * unit, at, length, strength));
-      if (!pointerOver && selected < 0) focus = -1;
+      pile.openTop = base - room;
     }
-    if (focus < 0 && this.selected?.kind === 'work') focus = pile.items.indexOf(this.selected.index);
+    const focus = under >= 0 ? under : selected;
     pile.items.forEach((index, i) => {
       const node = this.nodes[index];
       const [w, h] = sizes[i];
@@ -1120,7 +1207,7 @@ export class TimelineEngine {
       node.tdim = this.matchesWork(node.work) ? 0 : 0.85;
     });
     this.pulled = focus >= 0 ? pile.items[focus] : -1;
-    if (this.pulled >= 0 && (pointerOver || this.holding)) this.hover = { kind: 'work', index: this.pulled };
+    if (under >= 0) this.hover = { kind: 'work', index: pile.items[under] };
   }
 
   private emitWorks(now: number, card: number) {
@@ -1180,13 +1267,24 @@ export class TimelineEngine {
         continue;
       }
       let top: Anchor | null = null;
+      let left = Infinity;
+      let right = -Infinity;
       for (let i = Math.min(pile.items.length - 1, 18); i >= 0; i--) {
         emit(pile.items[i], i === 0, i);
         const rect = this.nodes[pile.items[i]].rect;
-        if (rect && (!top || rect.y < top.y)) top = rect;
+        if (!rect) continue;
+        if (!top || rect.y < top.y) top = rect;
+        left = Math.min(left, rect.x);
+        right = Math.max(right, rect.x + rect.w);
       }
       for (let i = 19; i < pile.items.length; i++) this.nodes[pile.items[i]].rect = null;
       const front = this.nodes[pile.items[0]];
+      if (front.rect && top) {
+        // The whole closed pile answers a tap with its front work (touch screens have no hover
+        // to open it first); the front card's own box stays on top of the list.
+        const area = { x: left, y: top.y, w: right - left, h: front.rect.y + front.rect.h - top.y };
+        this.hits.splice(this.hits.length - 1, 0, { rect: area, target: { kind: 'work', index: front.index } });
+      }
       if (front.rect) this.pileLabels(pile, front, card, text, top ?? front.rect);
     }
     if (open) {
@@ -1196,7 +1294,9 @@ export class TimelineEngine {
       if (this.pulled >= 0) emit(this.pulled, true, 0);
       // The whole open column belongs to the pile: hovering anywhere in it picks a layer.
       const pulled = this.pulled >= 0 ? this.nodes[this.pulled] : null;
-      if (pulled?.rect) this.pileLabels(open, pulled, card, text, pulled.rect, true);
+      // While a layer is hovered, its label is shown by the hover label instead.
+      const hovered = this.hover?.kind === 'work' && this.hover.index === this.pulled;
+      if (pulled?.rect && !hovered) this.pileLabels(open, pulled, card, text, pulled.rect, true);
     }
   }
 
@@ -1226,11 +1326,10 @@ export class TimelineEngine {
     const lanes = this.laneCount;
     const unit = height / lanes;
     const readable = this.compact ? 24 : 30;
-    const pointerIn = this.pointer.inside && !this.gesture && this.pointer.y > this.plotTop && this.pointer.y < bottom;
+    const pointerIn = this.pointer.inside && !this.dragging && this.pointer.y > this.plotTop && this.pointer.y < bottom;
     const selected = this.selected?.kind === 'artist' ? this.artistNodes[this.selected.index] : null;
     let focus: number | null = null;
     if (pointerIn) focus = clamp(bottom - this.pointer.y, 0, height);
-    else if (this.holding && this.hover?.kind === 'artist') focus = (this.artistNodes[this.hover.index].lane + 0.5) * unit;
     else if (selected) focus = (selected.lane + 0.5) * unit;
     const wanted = unit >= readable || focus === null ? 0 : readable / unit - 1;
     const k = 1 - Math.exp(-dt * 12);
@@ -1243,14 +1342,14 @@ export class TimelineEngine {
       ? lane * laneHeight
       : fisheye(lane * unit, this.fishFocus, height, this.fishStrength);
 
-    if (pointerIn && !this.holding) {
+    if (pointerIn && this.pointer.type !== 'touch') {
       const lane = Math.floor((bottom - this.pointer.y) / (unit >= readable ? laneHeight : unit));
       const year = this.xToYear(this.pointer.x);
       const tolerance = 8 / this.pxPerYear;
       const candidates = this.artistNodes.filter(node => node.lane === lane
         && node.artist.start! - tolerance <= year && node.artist.end! + tolerance >= year);
       this.hover = candidates[0] ? { kind: 'artist', index: candidates[0].index } : null;
-    } else if (!this.holding && this.hover?.kind === 'artist') this.hover = null;
+    }
 
     const left = this.xToYear(-40);
     const right = this.xToYear(this.width + 40);
@@ -1365,7 +1464,7 @@ export class TimelineEngine {
         const color = this.movementRgb.get(item.id)!;
         const umbrella = this.isUmbrella(item);
         const focused = this.focus?.kind === 'movement' && belongsTo(item.id, this.focus.id);
-        const active = (this.hover?.kind === 'movement' && this.hover.id === item.id)
+        const active = (this.lastHover?.kind === 'movement' && this.lastHover.id === item.id)
           || (this.selected?.kind === 'movement' && this.selected.id === item.id);
         this.rect(left, top, right - left, h, mix(paper, color, umbrella ? 0.12 : this.palette.dark ? 0.38 : 0.3), 1, {
           stroke: active ? accent : color, strokeWidth: active ? 2.4 : umbrella ? 1 : 1.5, radius: Math.min(6, h / 2),
@@ -1388,9 +1487,9 @@ export class TimelineEngine {
       }
       y += height + familyGap;
     });
-    if (this.pointer.inside && !this.gesture && !this.holding) {
-      const hit = this.pointer.y < this.plotBottom ? this.hitTest(this.pointer) : null;
-      this.hover = hit?.target.kind === 'movement' ? hit.target : null;
+    if (this.pointer.inside && !this.dragging && this.pointer.type !== 'touch' && this.pointer.y < this.plotBottom) {
+      const hit = this.hitTest(this.pointer);
+      if (hit?.target.kind === 'movement') this.hover = hit.target;
     }
   }
 
@@ -1415,7 +1514,7 @@ export class TimelineEngine {
       const umbrella = this.isUmbrella(item);
       const rect = { x: left, y, w: right - left, h: laneHeight - 2 };
       this.hits.push({ rect: { ...rect, y: rect.y - 1, h: rect.h + 2 }, target: { kind: 'movement', id: item.id }, action: 'focus' });
-      const pointed = this.pointer.inside && !this.gesture && this.pointer.x >= rect.x && this.pointer.x <= rect.x + rect.w
+      const pointed = this.pointer.inside && !this.dragging && this.pointer.x >= rect.x && this.pointer.x <= rect.x + rect.w
         && this.pointer.y >= rect.y - 1 && this.pointer.y <= rect.y + rect.h + 1;
       if (pointed) hovered = { kind: 'movement', id: item.id };
       this.rect(left, y, right - left, laneHeight - 2, umbrella ? mix(paper, color, 0.35) : color, 1, {
@@ -1432,7 +1531,11 @@ export class TimelineEngine {
         });
       }
     }
-    if (hovered && !this.holding && this.pointer.y >= this.stripTop) this.hover = hovered;
+    if (hovered && this.pointer.type !== 'touch' && this.pointer.y >= this.stripTop) {
+      this.hover = hovered;
+      const id = (hovered as { id: string }).id;
+      this.hoverHint = this.focus?.kind === 'movement' && this.focus.id === id ? 'unfocus' : 'focus';
+    }
   }
 
   private drawEras() {

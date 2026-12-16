@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { TimelineCatalogue } from '../../lib/timeline/catalogue';
-  import { TimelineEngine, thumbUrl, type CardState, type Focus, type Target, type View } from '../../lib/timeline/engine';
+  import { TimelineEngine, previewUrl, thumbUrl, type Focus, type HoverState, type Target, type View } from '../../lib/timeline/engine';
   import { MOVEMENTS, MOVEMENT_BY_ID, belongsTo, movementColor, rgbCss } from '../../lib/timeline/movements';
   import { normalizeText } from '../../lib/catalog';
   import { openLightboxItems, type LightboxItem } from '../../lib/lightbox';
   import InfoCard from './InfoCard.svelte';
+  import HoverTip from './HoverTip.svelte';
 
   let { artHome = '/art' }: { artHome?: string } = $props();
 
@@ -19,9 +20,9 @@
   let failure = $state('');
   let view = $state<View>('works');
   let focus = $state<Focus>(null);
-  let card = $state<CardState>(null);
-  let shown = $state<CardState>(null);
-  let held = $state(false);
+  let hovering = $state<HoverState>(null);
+  let selection = $state<Target | null>(null);
+  let bandsTop = $state(0);
   let range = $state({ start: 0, end: 0 });
   let query = $state('');
   let searchOpen = $state(false);
@@ -32,16 +33,15 @@
   let appWidth = $state(1200);
   let stageWidth = $state(1);
   let stageHeight = $state(1);
-  let cardHeight = $state(0);
+  let tipWidth = $state(0);
+  let tipHeight = $state(0);
+  let sheetHeight = $state(0);
 
   let app: HTMLElement;
   let stage: HTMLDivElement;
   let glCanvas: HTMLCanvasElement;
   let textCanvas: HTMLCanvasElement;
-  let engine: TimelineEngine | null = null;
-  let hideTimer = 0;
-  let settleTimer = 0;
-  let settled = $state(true);
+  let engine = $state.raw<TimelineEngine | null>(null);
 
   const datedWorks = $derived(data ? data.works.filter(work => work.start !== undefined) : []);
   const undated = $derived(data ? data.works.length - datedWorks.length : 0);
@@ -93,36 +93,48 @@
   });
 
   const compact = $derived(appWidth < 760);
-  const cardStyle = $derived.by(() => {
-    if (!shown || compact) return '';
-    const width = Math.min(300, stageWidth - 24);
-    const { anchor } = shown;
-    const gap = 14;
-    let left = anchor.x + anchor.w + gap;
-    if (left + width > stageWidth - 10) left = anchor.x - width - gap;
-    if (left < 10) left = Math.min(stageWidth - width - 10, Math.max(10, anchor.x + anchor.w / 2 - width / 2));
-    const height = cardHeight || 320;
-    const top = Math.min(Math.max(10, anchor.y + Math.min(anchor.h, 80) / 2 - 60), Math.max(10, stageHeight - height - 52));
-    return `left:${Math.round(left)}px;top:${Math.round(top)}px;width:${width}px`;
+  // The panel never moves: docked on the right of the plot, above the movement strip.
+  const panelWidth = $derived(Math.round(Math.min(390, Math.max(300, stageWidth * 0.26))));
+  const panelStyle = $derived(compact
+    ? `max-height:${Math.round(stageHeight * 0.52)}px`
+    : `width:${panelWidth}px;bottom:${Math.max(10, Math.round(stageHeight - bandsTop + 8))}px`);
+
+  // The hover label never covers the item it describes: it sits just under it (or above it when
+  // there is no room), so the way to the neighbouring columns stays clear. It follows the pointer
+  // horizontally only.
+  const tipStyle = $derived.by(() => {
+    if (!hovering) return '';
+    const gap = 10;
+    const width = tipWidth || 220;
+    const height = tipHeight || 64;
+    const { rect } = hovering;
+    const right = stageWidth - (selection && !compact ? panelWidth + 24 : 0) - 8;
+    let x = hovering.x + 14;
+    if (x + width > right) x = hovering.x - 14 - width;
+    x = Math.max(8, Math.min(x, right - width));
+    const bottom = (selection && compact ? stageHeight - sheetHeight - 8 : stageHeight) - 6;
+    let y = rect.y + rect.h + gap;
+    if (y + height > bottom) {
+      y = rect.y - gap - height;
+      if (y < 6) {
+        // Neither under nor above: beside the item, on the side with more room.
+        y = Math.max(6, Math.min(hovering.y + 16, bottom - height));
+        x = rect.x + rect.w + gap + width <= right ? rect.x + rect.w + gap : Math.max(8, rect.x - gap - width);
+      }
+    }
+    return `transform:translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
+  });
+
+  // The panel (or the sheet on small screens) takes room from the timeline: the engine keeps the
+  // selection out from under the panel and rests the piles on the sheet.
+  $effect(() => {
+    engine?.setInsets({
+      right: selection && !compact ? panelWidth + 24 : 0,
+      bottom: selection && compact ? sheetHeight + 8 : 0,
+    });
   });
 
   /* Engine callbacks ----------------------------------------------------------------------- */
-
-  function showCard(state: CardState) {
-    card = state;
-    clearTimeout(hideTimer);
-    if (held) return;
-    if (state && JSON.stringify(state.target) !== JSON.stringify(shown?.target)) {
-      // Hover intent: a panel that just appeared lets the pointer through, so sweeping across
-      // the piles is not caught by it; it becomes reachable once the pointer has settled.
-      settled = state.pinned;
-      clearTimeout(settleTimer);
-      if (!settled) settleTimer = window.setTimeout(() => { settled = true; }, 380);
-    }
-    if (state) shown = state;
-    // Leave time to reach the panel before it disappears.
-    else hideTimer = window.setTimeout(() => { if (!held) shown = null; }, 260);
-  }
 
   function lightboxItems(): LightboxItem[] {
     const works = datedWorks.filter(work => !focus || (focus.kind === 'artist'
@@ -133,7 +145,7 @@
       .map(work => ({
         alt: work.title,
         href: `/oeuvres/${work.slug}`,
-        preview: `/art-media/${work.key}/preview.webp`,
+        preview: previewUrl(work.key),
         dzi: `/art-media/${work.key}/image.dzi`,
         epic: work.epic,
       }));
@@ -146,7 +158,7 @@
       const work = data.works[target.index];
       let start = items.findIndex(item => item.href === `/oeuvres/${work.slug}`);
       if (start < 0) {
-        items.unshift({ alt: work.title, href: `/oeuvres/${work.slug}`, preview: `/art-media/${work.key}/preview.webp`, dzi: `/art-media/${work.key}/image.dzi`, epic: work.epic });
+        items.unshift({ alt: work.title, href: `/oeuvres/${work.slug}`, preview: previewUrl(work.key), dzi: `/art-media/${work.key}/image.dzi`, epic: work.epic });
         start = 0;
       }
       openLightboxItems(items, start, stage);
@@ -165,15 +177,11 @@
     setView(next);
     engine.select(null);
     engine.setFocus(wanted);
-    held = false;
-    shown = null;
   }
 
   function setView(next: View) {
     view = next;
     engine?.setView(next);
-    held = false;
-    shown = null;
     syncUrl();
   }
 
@@ -222,6 +230,7 @@
     if (view !== 'works' && param) url.searchParams.set('vue', param);
     if (focus?.kind === 'movement') url.searchParams.set('mouvement', focus.id);
     if (focus?.kind === 'artist') url.searchParams.set('artiste', focus.slug);
+    if (selection?.kind === 'work' && data) url.searchParams.set('oeuvre', data.works[selection.index].slug);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
 
@@ -257,9 +266,11 @@
         await document.fonts?.ready;
         data = catalogue;
         engine = new TimelineEngine(stage, glCanvas, textCanvas, catalogue, {
-          card: showCard,
+          hover: next => { hovering = next; },
+          selection: next => { selection = next; syncUrl(); },
           focus: next => { focus = next; syncUrl(); },
           range: next => { range = next; },
+          layout: bands => { bandsTop = bands.top; },
           open,
         });
         readUrl(catalogue);
@@ -275,8 +286,6 @@
       cancelled = true;
       observer.disconnect();
       document.removeEventListener('fullscreenchange', onFullscreen);
-      clearTimeout(hideTimer);
-      clearTimeout(settleTimer);
       engine?.destroy();
     };
   });
@@ -355,30 +364,30 @@
       {#if range.end}
         <p class="timeline-range" aria-live="off">{range.start} – {range.end}</p>
       {/if}
+      {#if focus}
+        <div class="timeline-focus" style:--chip={focus.kind === 'movement' ? rgbCss(movementColor(focus.id, theme)) : 'var(--accent)'}>
+          <span>{focus.kind === 'movement' ? 'Mouvement' : 'Artiste'}</span>
+          <strong>{focusLabel}</strong>
+          <button type="button" onclick={clearFocus} aria-label="Retirer la mise en évidence">×</button>
+        </div>
+      {/if}
     </div>
 
-    {#if focus}
-      <div class="timeline-focus" style:--chip={focus.kind === 'movement' ? rgbCss(movementColor(focus.id, theme)) : 'var(--accent)'}>
-        <span>{focus.kind === 'movement' ? 'Mouvement' : 'Artiste'}</span>
-        <strong>{focusLabel}</strong>
-        <button type="button" onclick={clearFocus} aria-label="Retirer la mise en évidence">×</button>
+    {#if hovering && data}
+      <div class="timeline-tip" style={tipStyle} bind:offsetWidth={tipWidth} bind:offsetHeight={tipHeight} aria-hidden="true">
+        <HoverTip {data} {theme} hover={hovering} />
       </div>
     {/if}
 
-    {#if shown && data}
-      <div
-        class="timeline-card" class:is-sheet={compact} class:is-passing={!settled && !compact} style={cardStyle} bind:clientHeight={cardHeight}
-        role="presentation"
-        onpointerenter={() => { held = true; clearTimeout(hideTimer); engine?.hold(shown!.target); }}
-        onpointerleave={() => { held = false; engine?.hold(null); showCard(card); }}
-      >
+    {#if selection && data}
+      <aside class="timeline-panel" class:is-sheet={compact} style={panelStyle} bind:offsetHeight={sheetHeight} aria-label="Fiche">
         <InfoCard
-          {data} {theme} {counts} target={shown.target} pinned={shown.pinned || compact}
-          focused={Boolean(focus && shown.target.kind === 'movement' && focus.kind === 'movement' && focus.id === shown.target.id)}
-          onopen={open} onfocus={focusOn}
-          onclose={() => { held = false; engine?.hold(null); engine?.select(null); shown = null; }}
+          {data} {theme} {counts} target={selection} variant={compact ? 'sheet' : 'panel'}
+          focused={Boolean(focus && selection.kind === 'movement' && focus.kind === 'movement' && focus.id === selection.id)}
+          onopen={open} onfocus={focusOn} onstep={direction => engine?.step(direction)}
+          onclose={() => engine?.select(null)}
         />
-      </div>
+      </aside>
     {/if}
 
     {#if help}
@@ -388,7 +397,9 @@
           <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
           <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
           <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
-          <dt>Clic</dt><dd>Agrandir l’œuvre · afficher la fiche d’un artiste ou d’un mouvement</dd>
+          <dt>Clic</dt><dd>Ouvrir la fiche de l’œuvre, de l’artiste ou du mouvement</dd>
+          <dt>Second clic, Entrée</dt><dd>Agrandir l’œuvre</dd>
+          <dt>Échap</dt><dd>Fermer la fiche</dd>
           <dt>Bande colorée</dt><dd>Cliquer un mouvement le met en évidence</dd>
           <dt>← →</dt><dd>Élément précédent ou suivant</dd>
           <dt>⇧ ← →</dt><dd>Mouvement précédent ou suivant</dd>
@@ -722,11 +733,8 @@
   }
 
   .timeline-focus {
-    position: absolute;
-    z-index: 4;
-    top: .7rem;
-    right: .75rem;
     display: flex;
+    pointer-events: auto;
     align-items: center;
     gap: .5rem;
     padding: .25rem .3rem .25rem .7rem;
@@ -761,25 +769,47 @@
     color: var(--accent);
   }
 
-  .timeline-card {
+  .timeline-tip {
     position: absolute;
-    z-index: 5;
-    animation: card-in 160ms ease-out;
+    z-index: 6;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    animation: tip-in 90ms ease-out;
   }
 
-  .timeline-card.is-passing { pointer-events: none; }
+  @keyframes tip-in {
+    from { opacity: 0; }
+  }
 
-  .timeline-card.is-sheet {
+  .timeline-panel {
+    position: absolute;
+    z-index: 5;
+    top: .7rem;
+    right: .75rem;
+    animation: panel-in 180ms ease-out;
+  }
+
+  @keyframes panel-in {
+    from { opacity: 0; transform: translateX(10px); }
+  }
+
+  .timeline-panel.is-sheet {
+    top: auto;
     right: .5rem;
     bottom: .5rem;
     left: .5rem;
-    max-height: 62%;
-    overflow: auto;
-    border-radius: 10px;
+    animation-name: sheet-in;
   }
 
-  @keyframes card-in {
-    from { opacity: 0; transform: translateY(4px) scale(.985); }
+  .timeline-panel.is-sheet :global(.info-card) { max-height: inherit; }
+
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .timeline-tip, .timeline-panel { animation: none; }
   }
 
   .timeline-help {
@@ -869,8 +899,7 @@
     .timeline-views { width: 100%; }
     .timeline-views button { flex: 1; justify-content: center; padding: .4rem .5rem; }
     .timeline-views small { display: none; }
-    .timeline-controls { top: .5rem; left: .5rem; gap: .3rem; }
+    .timeline-controls { top: .5rem; right: .5rem; left: .5rem; flex-wrap: wrap; gap: .3rem; }
     .timeline-range { display: none; }
-    .timeline-focus { top: auto; right: .5rem; bottom: 5.4rem; }
   }
 </style>

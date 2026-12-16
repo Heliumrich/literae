@@ -44,3 +44,30 @@ test('la frise change de vue, met un mouvement en évidence et garde l’état d
   await page.getByRole('tab', { name: /Mouvements/ }).click();
   await expect(page).toHaveURL(/vue=mouvements/);
 });
+
+test('la fiche d’une œuvre s’ouvre au pas à pas, se partage par l’adresse et se ferme', async ({ page }) => {
+  await page.goto('/frise');
+  const webgl = await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')));
+  test.skip(!webgl, 'WebGL 2 indisponible dans ce navigateur');
+  // The range label appears once the engine has drawn its first frame.
+  await expect(page.locator('.timeline-range')).toBeAttached();
+  const panel = page.getByRole('complementary', { name: 'Fiche' });
+  await expect(panel).toHaveCount(0);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Agrandir', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/oeuvre=/);
+  const first = new URL(page.url()).searchParams.get('oeuvre');
+
+  await panel.getByRole('button', { name: 'Œuvre suivante' }).click();
+  await expect(page).not.toHaveURL(new RegExp(`oeuvre=${first}(?:&|$)`));
+  const second = new URL(page.url()).searchParams.get('oeuvre');
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`oeuvre=${second}`));
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page).not.toHaveURL(/oeuvre=/);
+});
