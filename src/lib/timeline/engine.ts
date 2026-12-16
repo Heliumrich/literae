@@ -622,8 +622,9 @@ export class TimelineEngine {
     } else if (gesture?.kind === 'pan') {
       const dx = point.x - gesture.x;
       if (!gesture.moved && Math.hypot(dx, point.y - gesture.y) > 6) {
-        const pile = event.pointerType === 'mouse' || Math.abs(point.y - gesture.y) < Math.abs(dx) * 1.2
-          ? -1 : this.pileAt(gesture.x, gesture.y);
+        // On a touch screen a pile belongs to leafing: sliding the view or zooming starts
+        // outside the piles.
+        const pile = event.pointerType === 'mouse' ? -1 : this.pileAt(gesture.x, gesture.y);
         if (pile >= 0) {
           this.gesture = { kind: 'scrub', pile };
           this.invalidate();
@@ -1103,8 +1104,10 @@ export class TimelineEngine {
     let offsets: number[];
     // `under` is the layer below the pointer; the selected work is lifted when there is none.
     let under = -1;
-    const { x, y, inside, type } = this.pointer;
+    const { x, inside, type } = this.pointer;
     const scrubbing = this.gesture?.kind === 'scrub';
+    // A finger would hide the layer it pulls out: the layer is read above the finger instead.
+    const y = this.pointer.y - (scrubbing ? sizes[0][1] + 44 : 0);
     const pointerOver = scrubbing
       ? true
       : inside && type !== 'touch' && !this.dragging && Math.abs(x - pile.x) <= pile.width / 2 + 10 && y >= this.plotTop && y <= base + 6;
