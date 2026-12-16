@@ -15,19 +15,11 @@ export type Target =
   | { kind: 'artist'; index: number }
   | { kind: 'movement'; id: string };
 export type Anchor = { x: number; y: number; w: number; h: number };
-/** What the pointer is over: the item's on-screen box and the pointer position (stage pixels). */
-export type HoverState = { target: Target; rect: Anchor; x: number; y: number; hint?: 'open' | 'focus' | 'unfocus' } | null;
-
 export type EngineCallbacks = {
-  /** Pointer hover only (mouse or pen), never touch. */
-  hover(state: HoverState): void;
-  /** The selected item, shown in the side panel or the bottom sheet. */
-  selection(target: Target | null): void;
   focus(focus: Focus): void;
   range(range: { start: number; end: number }): void;
+  /** A work is opened in the viewer; an artist or a movement shows its works. */
   open(target: Target): void;
-  /** Top of the bands under the plot (movement strip, eras, axis, overview). */
-  layout(bands: { top: number }): void;
 };
 
 type Rgb = number[];
@@ -58,6 +50,9 @@ type Text = {
   text: string; x: number; y: number; size: number; color: Rgb; alpha?: number;
   align?: CanvasTextAlign; weight?: number; family?: 'ui' | 'display'; maxWidth?: number; shadow?: boolean;
 };
+
+/** Caption of a work under its card: title, then artist. `y` is the top of the caption. */
+type Label = { title: string; subtitle: string; x: number; y: number; maxWidth: number; box: boolean };
 
 type Hit = { rect: Anchor; target: Target; action?: 'focus' };
 
@@ -142,21 +137,18 @@ export class TimelineEngine {
     | { kind: 'overview'; offset: number }
     | null = null;
   private hover: Target | null = null;
-  private hoverHint: 'focus' | 'unfocus' | undefined;
   private lastHover: Target | null = null;
   private selected: Target | null = null;
   private hits: Hit[] = [];
   private workOrder: number[] = [];
   private hoverKey = '';
-  private selectionKey = '';
   private rangeKey = '';
-  /** Room taken by the side panel (right) or the bottom sheet (bottom), in stage pixels. */
-  private insets = { right: 0, bottom: 0 };
 
   // Frame.
   private sprites: Sprite[] = [];
   private spriteCount = 0;
   private texts: Text[] = [];
+  private labels: Label[] = [];
   private frameRequest = 0;
   private lastFrame = 0;
   private textureMotion = false;
@@ -277,9 +269,8 @@ export class TimelineEngine {
   }
 
   flyToRange(start: number, end: number) {
-    const share = Math.max(0.3, (this.width - this.insets.right) / this.width);
-    const span = clamp((end - start) * 1.18 / share, MIN_SPAN * 2, MAX_SPAN);
-    this.flyTo({ center: this.visibleCenter((start + end) / 2, span), span });
+    const span = clamp((end - start) * 1.18, MIN_SPAN * 2, MAX_SPAN);
+    this.flyTo({ center: (start + end) / 2, span });
   }
 
   /** Previous or next item of the current view, in chronological order. */
@@ -315,23 +306,21 @@ export class TimelineEngine {
   select(target: Target | null, fly = false) {
     this.selected = target;
     if (target && fly) this.bringIntoView(target);
-    else if (target) this.keepVisible(target);
     this.invalidate();
+  }
+
+  /**
+   * Works in the order of the tiles on screen: pile after pile in time, each pile from its front
+   * card to the back, limited to the highlighted movement or artist. The viewer browses this list.
+   */
+  viewerOrder(): number[] {
+    const order = this.piles.length ? this.piles.flatMap(pile => pile.items) : this.dated;
+    return order.filter(index => this.matchesWork(this.nodes[index].work));
   }
 
   clearSelection() {
     if (this.selected) this.select(null);
     else if (this.focus) this.setFocus(null, false);
-  }
-
-  /** Space covered by the side panel or the bottom sheet: piles rest above the sheet, and the
-   * selection is kept out from under the panel. */
-  setInsets(insets: { right: number; bottom: number }) {
-    if (insets.right === this.insets.right && insets.bottom === this.insets.bottom) return;
-    this.insets = { ...insets };
-    this.layoutRegions();
-    if (this.selected) this.keepVisible(this.selected);
-    this.invalidate();
   }
 
   refreshTheme() {
@@ -435,9 +424,7 @@ export class TimelineEngine {
     this.stripTop = this.eraTop - strip;
     // The top band, under the floating controls, names the centuries; piles never rise into it.
     this.plotTop = this.compact ? 46 : 54;
-    // A bottom sheet covers the bands: the piles then rest on its edge.
-    this.plotBottom = Math.max(this.plotTop + 120, Math.min(this.stripTop - 6, this.height - this.insets.bottom - 10));
-    this.callbacks.layout({ top: this.view === 'movements' ? this.eraTop : this.stripTop });
+    this.plotBottom = this.stripTop - 6;
     this.invalidate();
   }
 
@@ -694,18 +681,11 @@ export class TimelineEngine {
       this.select(active ? null : target.target);
       return;
     }
+    // A work opens in the viewer and stays selected behind it; an artist or a movement shows
+    // its works.
     const chosen = target.target;
-    const again = this.selected && this.sameTarget(this.selected, chosen);
-    // A first click shows the item in the panel; a second click on a work opens the viewer.
-    if (chosen.kind === 'work' && again) {
-      this.callbacks.open(chosen);
-      return;
-    }
-    if (chosen.kind === 'movement' && again) {
-      this.setFocus({ kind: 'movement', id: chosen.id });
-      return;
-    }
-    this.select(chosen);
+    if (chosen.kind === 'work') this.select(chosen);
+    this.callbacks.open(chosen);
   }
 
   private onDoubleClick(event: MouseEvent) {
@@ -795,70 +775,25 @@ export class TimelineEngine {
     return [...MOVEMENTS].sort((a, b) => a.start - b.start).map(item => ({ kind: 'movement', id: item.id }));
   }
 
-  /** Camera center that puts `year` in the middle of the part of the stage left by the panel. */
-  private visibleCenter(year: number, span: number) {
-    return year + (this.insets.right / 2) * span / this.width;
-  }
-
-  /** Years shown outside the panel, with a margin on both sides. */
-  private visibleYears(margin: number) {
-    const span = this.camera.span;
-    const left = this.camera.center - span / 2;
-    const right = left + span * (this.width - this.insets.right) / this.width;
-    return { left: left + span * margin, right: right - span * margin };
-  }
-
   private bringIntoView(target: Target) {
-    const visible = this.visibleYears(0.12);
+    const left = this.camera.center - this.camera.span * 0.38;
+    const right = this.camera.center + this.camera.span * 0.38;
     if (target.kind === 'work') {
       const year = this.nodes[target.index].mid;
       if (!Number.isFinite(year)) return;
       // Step at a zoom where cards are large enough to be read.
-      const span = Math.min(this.goal.span, (this.width - this.insets.right) / 4.2 * this.width / Math.max(1, this.width - this.insets.right));
-      if (span < this.goal.span * 0.95 || year < visible.left || year > visible.right) this.flyTo({ center: this.visibleCenter(year, span), span });
+      const span = Math.min(this.goal.span, this.width / 4.2);
+      if (span < this.goal.span * 0.95 || year < left || year > right) this.flyTo({ center: year, span });
     } else if (target.kind === 'artist') {
       const artist = this.data.artists[target.index];
-      const life = artist.end! - artist.start!;
-      const span = Math.max(Math.min(this.goal.span, 400), life * 1.8 * this.width / Math.max(1, this.width - this.insets.right));
-      if (artist.start! < visible.left || artist.end! > visible.right || span < this.goal.span * 0.95) {
-        this.flyTo({ center: this.visibleCenter((artist.start! + artist.end!) / 2, span), span });
+      const span = Math.max(Math.min(this.goal.span, 400), (artist.end! - artist.start!) * 1.8);
+      if (artist.start! < this.camera.center - this.camera.span / 2 || artist.end! > this.camera.center + this.camera.span / 2 || span < this.goal.span * 0.95) {
+        this.flyTo({ center: (artist.start! + artist.end!) / 2, span });
       }
     } else {
       const item = MOVEMENT_BY_ID.get(target.id)!;
       this.flyToRange(item.start, Math.min(item.end, 2026));
     }
-  }
-
-  /** Slides the view, without zooming, when the panel would hide the selected item. */
-  private keepVisible(target: Target) {
-    if (!this.insets.right) return;
-    let x0: number;
-    let x1: number;
-    if (target.kind === 'work') {
-      const rect = this.nodes[target.index].rect;
-      const mid = this.nodes[target.index].mid;
-      if (!rect && !Number.isFinite(mid)) return;
-      x0 = rect ? rect.x : this.yearToX(mid) - 40;
-      x1 = rect ? rect.x + rect.w : this.yearToX(mid) + 40;
-    } else if (target.kind === 'artist') {
-      const artist = this.data.artists[target.index];
-      x0 = this.yearToX(artist.start!);
-      x1 = Math.min(this.yearToX(artist.end!), x0 + 240);
-    } else {
-      const item = MOVEMENT_BY_ID.get(target.id)!;
-      x0 = this.yearToX(item.start);
-      x1 = Math.min(this.yearToX(Math.min(item.end, 2026)), x0 + 240);
-    }
-    const limit = this.width - this.insets.right - 24;
-    if (x1 <= limit) return;
-    const shift = Math.min(x1 - limit, Math.max(0, x0 - 24));
-    if (shift <= 0) return;
-    this.flight = null;
-    this.anchor = null;
-    this.velocity = 0;
-    this.goal.center += shift / this.pxPerYear;
-    this.constrainGoal();
-    this.invalidate();
   }
 
   private hitTest(point: { x: number; y: number }): Hit | null {
@@ -882,12 +817,12 @@ export class TimelineEngine {
     const cameraMoving = this.stepCamera(dt, now);
     this.spriteCount = 0;
     this.texts = [];
+    this.labels = [];
     this.hits = [];
     // Hover is recomputed from the pointer on every frame, so it never outlives what is under it.
     // Bars drawn before their hover is known use the previous frame's.
     this.lastHover = this.hover;
     this.hover = null;
-    this.hoverHint = undefined;
     this.textureMotion = false;
     this.textures.begin();
 
@@ -943,26 +878,13 @@ export class TimelineEngine {
   }
 
   private publish() {
-    const pointed = this.pointer.inside && this.pointer.type !== 'touch' && !this.dragging;
-    const hover: HoverState = pointed && this.hover ? {
-      target: this.hover, rect: this.anchorOf(this.hover) ?? { x: this.pointer.x, y: this.pointer.y, w: 0, h: 0 },
-      x: this.pointer.x, y: this.pointer.y,
-      hint: this.hoverHint ?? (this.hover.kind === 'work' && this.selected && this.sameTarget(this.hover, this.selected) ? 'open' : undefined),
-    } : null;
-    const box = hover?.rect;
-    const hoverKey = hover && box
-      ? `${JSON.stringify(hover.target)}|${Math.round(hover.x)}|${Math.round(hover.y)}|${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}|${hover.hint ?? ''}`
-      : '';
+    // Bars drawn before the hover is known (movements view) need one more frame when it changes.
+    const hoverKey = this.hover ? JSON.stringify(this.hover) : '';
     if (hoverKey !== this.hoverKey) {
-      // Highlights drawn before the hover was known (movement bars) need one more frame.
-      if (hoverKey.split('|')[0] !== this.hoverKey.split('|')[0]) this.invalidate();
       this.hoverKey = hoverKey;
-      this.callbacks.hover(hover);
-    }
-    const selectionKey = this.selected ? JSON.stringify(this.selected) : '';
-    if (selectionKey !== this.selectionKey) {
-      this.selectionKey = selectionKey;
-      this.callbacks.selection(this.selected);
+      this.invalidate();
+      // The pointer says what can be clicked: works open in the viewer, the rest shows works.
+      this.stage.style.cursor = !this.hover ? '' : this.hover.kind === 'work' ? 'zoom-in' : 'pointer';
     }
     const start = Math.round(this.camera.center - this.camera.span / 2);
     const end = Math.round(this.camera.center + this.camera.span / 2);
@@ -971,13 +893,6 @@ export class TimelineEngine {
       this.rangeKey = range;
       this.callbacks.range({ start, end });
     }
-  }
-
-  /** On-screen box of an item, as drawn in the last frame. */
-  private anchorOf(target: Target): Anchor | null {
-    if (target.kind === 'work') return this.nodes[target.index].rect;
-    if (target.kind === 'artist') return this.artistNodes[target.index].rect;
-    return this.hits.find(hit => hit.target.kind === 'movement' && hit.target.id === target.id)?.rect ?? null;
   }
 
   /* Background -------------------------------------------------------------------------------- */
@@ -1044,7 +959,7 @@ export class TimelineEngine {
     const card = pileCard(nominal, bin * ppy, this.plotBottom - this.plotTop - 24);
     // Large cards carry their title underneath, in a band kept free above the movement strip.
     this.titleWidth = card >= 96 ? bin * ppy - 14 : 0;
-    const base = this.plotBottom - 2 - (this.titleWidth ? 18 : 0);
+    const base = this.plotBottom - 2 - (this.titleWidth ? 34 : 0);
     const room = base - this.plotTop - 22;
 
     // Keep nodes attached to the timeline while the camera moves; only layout changes animate.
@@ -1182,10 +1097,15 @@ export class TimelineEngine {
       }
     } else {
       // Mille-feuille: layers share the height; the one under the pointer is spread open.
+      // The whole front card keeps the front work; above it, the pointer runs through the other
+      // layers up to the top of the column, so every layer can be reached and none jumps over
+      // the card being pointed at.
       const length = room - tallest;
       const unit = length / (n - 1);
+      const trackStart = base - sizes[0][1];
+      const trackEnd = base - room + tallest / 2;
       const at = pointerOver
-        ? clamp(base - y - tallest / 2, 0, length)
+        ? (y >= trackStart ? 0 : clamp((trackStart - y) / Math.max(1, trackStart - trackEnd), 0, 1) * length)
         : Math.max(0, selected) * unit;
       if (pointerOver) under = Math.round(at / unit);
       const strength = Math.min(14, Math.max(0, (tallest * 0.92) / unit - 1));
@@ -1211,7 +1131,7 @@ export class TimelineEngine {
   }
 
   private emitWorks(now: number, card: number) {
-    const { card: paper, line, accent, text } = this.palette;
+    const { card: paper, line, accent } = this.palette;
     this.workOrder = [];
     const open = this.piles[this.openPile];
     const emit = (index: number, front: boolean, layer: number) => {
@@ -1285,7 +1205,7 @@ export class TimelineEngine {
         const area = { x: left, y: top.y, w: right - left, h: front.rect.y + front.rect.h - top.y };
         this.hits.splice(this.hits.length - 1, 0, { rect: area, target: { kind: 'work', index: front.index } });
       }
-      if (front.rect) this.pileLabels(pile, front, card, text, top ?? front.rect);
+      if (front.rect) this.pileLabels(pile, front, card, top ?? front.rect);
     }
     if (open) {
       for (let i = open.items.length - 1; i >= 0; i--) {
@@ -1294,13 +1214,11 @@ export class TimelineEngine {
       if (this.pulled >= 0) emit(this.pulled, true, 0);
       // The whole open column belongs to the pile: hovering anywhere in it picks a layer.
       const pulled = this.pulled >= 0 ? this.nodes[this.pulled] : null;
-      // While a layer is hovered, its label is shown by the hover label instead.
-      const hovered = this.hover?.kind === 'work' && this.hover.index === this.pulled;
-      if (pulled?.rect && !hovered) this.pileLabels(open, pulled, card, text, pulled.rect, true);
+      if (pulled?.rect) this.pileLabels(open, pulled, card, pulled.rect, true);
     }
   }
 
-  private pileLabels(pile: Pile, front: WorkNode, card: number, text: Rgb, top: Anchor, open = false) {
+  private pileLabels(pile: Pile, front: WorkNode, card: number, top: Anchor, open = false) {
     const rect = front.rect!;
     const n = pile.items.length;
     if (n > 1 && card >= 34 && !open) {
@@ -1309,12 +1227,14 @@ export class TimelineEngine {
         size: 11, color: this.palette.muted, align: 'center', weight: 600, shadow: true,
       });
     }
-    if (this.titleWidth >= 60 && front.dim < 0.5) {
-      this.text({
-        text: front.work.title, x: rect.x + rect.w / 2, y: rect.y + rect.h + 14, size: 12, color: text,
-        align: 'center', maxWidth: this.titleWidth, weight: 600, shadow: true,
-      });
-    }
+    // Front cards carry their caption when there is room for it; the layer pulled out of an open
+    // pile always does, on a small plate since it lies over the other layers.
+    const caption = (maxWidth: number, box: boolean) => this.labels.push({
+      title: front.work.title, subtitle: front.work.artistName ?? '',
+      x: rect.x + rect.w / 2, y: rect.y + rect.h + 4, maxWidth, box,
+    });
+    if (open) caption(Math.max(180, rect.w + 40), true);
+    else if (this.titleWidth >= 60 && front.dim < 0.5) caption(this.titleWidth, false);
   }
 
   /* Artists ----------------------------------------------------------------------------------- */
@@ -1496,7 +1416,8 @@ export class TimelineEngine {
   /* Bands, axis, overview --------------------------------------------------------------------- */
 
   private get laneHeight() {
-    return this.compact ? 9 : 12;
+    // Tall enough everywhere for the movement's name inside its bar.
+    return this.compact ? 11 : 12;
   }
 
   private drawStrip() {
@@ -1523,19 +1444,15 @@ export class TimelineEngine {
       });
       const visibleLeft = Math.max(left, 0) + 4;
       const room = Math.min(right, this.width) - visibleLeft - 4;
-      if (laneHeight >= 10 && room > 60) {
+      if (room > (this.compact ? 40 : 60)) {
         this.text({
-          text: item.label.replace(/^Art (de la |des |du )?/, ''), x: visibleLeft, y: y + laneHeight - 3.6, size: 9.5,
+          text: item.label.replace(/^Art (de la |des |du )?/, ''), x: visibleLeft, y: y + laneHeight - (this.compact ? 3.3 : 3.6), size: this.compact ? 8.5 : 9.5,
           color: umbrella ? text : this.palette.dark ? [0.08, 0.07, 0.06] : [1, 0.99, 0.97], weight: 700, maxWidth: room,
           alpha: this.focus?.kind === 'movement' && !focused ? 0.4 : 0.95,
         });
       }
     }
-    if (hovered && this.pointer.type !== 'touch' && this.pointer.y >= this.stripTop) {
-      this.hover = hovered;
-      const id = (hovered as { id: string }).id;
-      this.hoverHint = this.focus?.kind === 'movement' && this.focus.id === id ? 'unfocus' : 'focus';
-    }
+    if (hovered && this.pointer.type !== 'touch' && this.pointer.y >= this.stripTop) this.hover = hovered;
   }
 
   private drawEras() {
@@ -1646,6 +1563,58 @@ export class TimelineEngine {
       }
       context.fillStyle = css(item.color, item.alpha ?? 1);
       context.fillText(text, item.x, item.y);
+    }
+    for (const label of this.labels) this.paintLabel(label);
+  }
+
+  private paintLabel(label: Label) {
+    const context = this.context;
+    const ui = '"Source Sans 3", system-ui, sans-serif';
+    const fit = (text: string, font: string) => {
+      context.font = font;
+      if (context.measureText(text).width <= label.maxWidth) return text;
+      let short = text;
+      while (short.length > 1 && context.measureText(`${short}…`).width > label.maxWidth) short = short.slice(0, -1);
+      return `${short.trimEnd()}…`;
+    };
+    const titleFont = `600 12px ${ui}`;
+    const subtitleFont = `500 11px ${ui}`;
+    const title = fit(label.title, titleFont);
+    const subtitle = label.subtitle ? fit(label.subtitle, subtitleFont) : '';
+    context.font = titleFont;
+    let width = context.measureText(title).width;
+    context.font = subtitleFont;
+    if (subtitle) width = Math.max(width, context.measureText(subtitle).width);
+    const height = subtitle ? 31 : 17;
+    // A plate stays inside the stage; plain captions of piles cut by the edge are cut with them.
+    const x = label.box ? clamp(label.x, width / 2 + 8, this.width - width / 2 - 8) : label.x;
+    context.textAlign = 'center';
+    if (label.box) {
+      context.beginPath();
+      context.roundRect(x - width / 2 - 7, label.y - 2, width + 14, height + 4, 5);
+      context.fillStyle = css(this.palette.card, 0.95);
+      context.fill();
+      context.lineWidth = 1;
+      context.strokeStyle = css(this.palette.line, 1);
+      context.stroke();
+    } else {
+      context.lineWidth = 3;
+      context.lineJoin = 'round';
+      context.strokeStyle = css(this.palette.bg, 0.85);
+      context.font = titleFont;
+      context.strokeText(title, x, label.y + 11);
+      if (subtitle) {
+        context.font = subtitleFont;
+        context.strokeText(subtitle, x, label.y + 25);
+      }
+    }
+    context.font = titleFont;
+    context.fillStyle = css(this.palette.text, 1);
+    context.fillText(title, x, label.y + 11);
+    if (subtitle) {
+      context.font = subtitleFont;
+      context.fillStyle = css(this.palette.muted, 1);
+      context.fillText(subtitle, x, label.y + 25);
     }
   }
 }

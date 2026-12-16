@@ -1,12 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { TimelineCatalogue } from '../../lib/timeline/catalogue';
-  import { TimelineEngine, previewUrl, thumbUrl, type Focus, type HoverState, type Target, type View } from '../../lib/timeline/engine';
-  import { MOVEMENTS, MOVEMENT_BY_ID, belongsTo, movementColor, rgbCss } from '../../lib/timeline/movements';
+  import { TimelineEngine, previewUrl, thumbUrl, type Focus, type Target, type View } from '../../lib/timeline/engine';
+  import { MOVEMENTS, MOVEMENT_BY_ID, movementColor, rgbCss } from '../../lib/timeline/movements';
   import { normalizeText } from '../../lib/catalog';
   import { openLightboxItems, type LightboxItem } from '../../lib/lightbox';
-  import InfoCard from './InfoCard.svelte';
-  import HoverTip from './HoverTip.svelte';
 
   let { artHome = '/art' }: { artHome?: string } = $props();
 
@@ -20,9 +18,6 @@
   let failure = $state('');
   let view = $state<View>('works');
   let focus = $state<Focus>(null);
-  let hovering = $state<HoverState>(null);
-  let selection = $state<Target | null>(null);
-  let bandsTop = $state(0);
   let range = $state({ start: 0, end: 0 });
   let query = $state('');
   let searchOpen = $state(false);
@@ -30,12 +25,6 @@
   let help = $state(false);
   let fullscreen = $state(false);
   let theme = $state<'light' | 'dark'>('light');
-  let appWidth = $state(1200);
-  let stageWidth = $state(1);
-  let stageHeight = $state(1);
-  let tipWidth = $state(0);
-  let tipHeight = $state(0);
-  let sheetHeight = $state(0);
 
   let app: HTMLElement;
   let stage: HTMLDivElement;
@@ -45,18 +34,6 @@
 
   const datedWorks = $derived(data ? data.works.filter(work => work.start !== undefined) : []);
   const undated = $derived(data ? data.works.length - datedWorks.length : 0);
-  const counts = $derived.by(() => {
-    const result = new Map<string, { works: number; artists: number }>();
-    if (!data) return result;
-    for (const item of MOVEMENTS) {
-      result.set(item.id, {
-        works: datedWorks.filter(work => work.movements.some(id => belongsTo(id, item.id))).length,
-        artists: data.artists.filter(artist => artist.movements.some(id => belongsTo(id, item.id))).length,
-      });
-    }
-    return result;
-  });
-
   const focusLabel = $derived.by(() => {
     if (!focus || !data) return '';
     if (focus.kind === 'movement') return MOVEMENT_BY_ID.get(focus.id)?.label ?? '';
@@ -92,79 +69,33 @@
     return [...movements, ...artists, ...works];
   });
 
-  const compact = $derived(appWidth < 760);
-  // The panel never moves: docked on the right of the plot, above the movement strip.
-  const panelWidth = $derived(Math.round(Math.min(390, Math.max(300, stageWidth * 0.26))));
-  const panelStyle = $derived(compact
-    ? `max-height:${Math.round(stageHeight * 0.52)}px`
-    : `width:${panelWidth}px;bottom:${Math.max(10, Math.round(stageHeight - bandsTop + 8))}px`);
-
-  // The hover label never covers the item it describes: it sits just under it (or above it when
-  // there is no room), so the way to the neighbouring columns stays clear. It follows the pointer
-  // horizontally only.
-  const tipStyle = $derived.by(() => {
-    if (!hovering) return '';
-    const gap = 10;
-    const width = tipWidth || 220;
-    const height = tipHeight || 64;
-    const { rect } = hovering;
-    const right = stageWidth - (selection && !compact ? panelWidth + 24 : 0) - 8;
-    let x = hovering.x + 14;
-    if (x + width > right) x = hovering.x - 14 - width;
-    x = Math.max(8, Math.min(x, right - width));
-    const bottom = (selection && compact ? stageHeight - sheetHeight - 8 : stageHeight) - 6;
-    let y = rect.y + rect.h + gap;
-    if (y + height > bottom) {
-      y = rect.y - gap - height;
-      if (y < 6) {
-        // Neither under nor above: beside the item, on the side with more room.
-        y = Math.max(6, Math.min(hovering.y + 16, bottom - height));
-        x = rect.x + rect.w + gap + width <= right ? rect.x + rect.w + gap : Math.max(8, rect.x - gap - width);
-      }
-    }
-    return `transform:translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`;
-  });
-
-  // The panel (or the sheet on small screens) takes room from the timeline: the engine keeps the
-  // selection out from under the panel and rests the piles on the sheet.
-  $effect(() => {
-    engine?.setInsets({
-      right: selection && !compact ? panelWidth + 24 : 0,
-      bottom: selection && compact ? sheetHeight + 8 : 0,
-    });
-  });
-
   /* Engine callbacks ----------------------------------------------------------------------- */
 
-  function lightboxItems(): LightboxItem[] {
-    const works = datedWorks.filter(work => !focus || (focus.kind === 'artist'
-      ? work.artist === focus.slug
-      : work.movements.some(id => belongsTo(id, (focus as { id: string }).id))));
-    return works
-      .sort((a, b) => (a.start! + a.end!) - (b.start! + b.end!) || a.rank - b.rank)
-      .map(work => ({
-        alt: work.title,
-        href: `/oeuvres/${work.slug}`,
-        preview: previewUrl(work.key),
-        dzi: `/art-media/${work.key}/image.dzi`,
-        epic: work.epic,
-      }));
+  function lightboxItem(index: number): LightboxItem {
+    const work = data!.works[index];
+    return {
+      alt: work.title,
+      href: `/oeuvres/${work.slug}`,
+      preview: previewUrl(work.key),
+      dzi: `/art-media/${work.key}/image.dzi`,
+      epic: work.epic,
+    };
   }
+
 
   function open(target: Target) {
     if (!data) return;
     if (target.kind === 'work') {
-      const items = lightboxItems();
-      const work = data.works[target.index];
-      let start = items.findIndex(item => item.href === `/oeuvres/${work.slug}`);
+      // The viewer's arrows follow the tiles of the timeline, within the highlighted movement.
+      const order = engine?.viewerOrder() ?? [];
+      let start = order.indexOf(target.index);
       if (start < 0) {
-        items.unshift({ alt: work.title, href: `/oeuvres/${work.slug}`, preview: previewUrl(work.key), dzi: `/art-media/${work.key}/image.dzi`, epic: work.epic });
+        order.unshift(target.index);
         start = 0;
       }
-      openLightboxItems(items, start, stage);
-    } else if (target.kind === 'artist') {
-      focusOn(target, 'works');
-    } else {
+      openLightboxItems(order.map(lightboxItem), start, stage);
+    } else if (target.kind === 'movement' || data.artists[target.index].works) {
+      // An artist or a movement shows its works, highlighted on the timeline.
       focusOn(target, 'works');
     }
   }
@@ -230,7 +161,6 @@
     if (view !== 'works' && param) url.searchParams.set('vue', param);
     if (focus?.kind === 'movement') url.searchParams.set('mouvement', focus.id);
     if (focus?.kind === 'artist') url.searchParams.set('artiste', focus.slug);
-    if (selection?.kind === 'work' && data) url.searchParams.set('oeuvre', data.works[selection.index].slug);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
 
@@ -266,11 +196,8 @@
         await document.fonts?.ready;
         data = catalogue;
         engine = new TimelineEngine(stage, glCanvas, textCanvas, catalogue, {
-          hover: next => { hovering = next; },
-          selection: next => { selection = next; syncUrl(); },
           focus: next => { focus = next; syncUrl(); },
           range: next => { range = next; },
-          layout: bands => { bandsTop = bands.top; },
           open,
         });
         readUrl(catalogue);
@@ -291,7 +218,7 @@
   });
 </script>
 
-<section class="timeline-app" class:is-fullscreen={fullscreen} bind:this={app} bind:clientWidth={appWidth} aria-label="Frise chronologique">
+<section class="timeline-app" class:is-fullscreen={fullscreen} bind:this={app} aria-label="Frise chronologique">
   <header class="timeline-bar">
     <div class="timeline-title">
       <a href={artHome} class="timeline-back" aria-label="Retour à Contempler"><span aria-hidden="true">←</span></a>
@@ -344,7 +271,7 @@
   </header>
 
   <div class="timeline-body">
-    <div class="timeline-stage" bind:this={stage} bind:clientWidth={stageWidth} bind:clientHeight={stageHeight} role="application" aria-label="Frise : molette pour zoomer, glisser pour se déplacer, flèches pour avancer pas à pas" tabindex="-1">
+    <div class="timeline-stage" bind:this={stage} role="application" aria-label="Frise : molette pour zoomer, glisser pour se déplacer, flèches pour avancer pas à pas" tabindex="-1">
       <canvas bind:this={glCanvas} class="timeline-gl"></canvas>
       <canvas bind:this={textCanvas} class="timeline-text" aria-hidden="true"></canvas>
     </div>
@@ -373,23 +300,6 @@
       {/if}
     </div>
 
-    {#if hovering && data}
-      <div class="timeline-tip" style={tipStyle} bind:offsetWidth={tipWidth} bind:offsetHeight={tipHeight} aria-hidden="true">
-        <HoverTip {data} {theme} hover={hovering} />
-      </div>
-    {/if}
-
-    {#if selection && data}
-      <aside class="timeline-panel" class:is-sheet={compact} style={panelStyle} bind:offsetHeight={sheetHeight} aria-label="Fiche">
-        <InfoCard
-          {data} {theme} {counts} target={selection} variant={compact ? 'sheet' : 'panel'}
-          focused={Boolean(focus && selection.kind === 'movement' && focus.kind === 'movement' && focus.id === selection.id)}
-          onopen={open} onfocus={focusOn} onstep={direction => engine?.step(direction)}
-          onclose={() => engine?.select(null)}
-        />
-      </aside>
-    {/if}
-
     {#if help}
       <aside class="timeline-help" aria-label="Aide">
         <h2>Parcourir la frise</h2>
@@ -397,10 +307,11 @@
           <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
           <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
           <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
-          <dt>Clic</dt><dd>Ouvrir la fiche de l’œuvre, de l’artiste ou du mouvement</dd>
-          <dt>Second clic, Entrée</dt><dd>Agrandir l’œuvre</dd>
-          <dt>Échap</dt><dd>Fermer la fiche</dd>
+          <dt>Clic sur une œuvre</dt><dd>L’ouvrir dans la visionneuse ; son titre mène à sa notice</dd>
+          <dt>Clic sur un artiste ou un mouvement</dt><dd>Voir ses œuvres sur la frise</dd>
           <dt>Bande colorée</dt><dd>Cliquer un mouvement le met en évidence</dd>
+          <dt>Entrée</dt><dd>Ouvrir l’œuvre choisie</dd>
+          <dt>Échap</dt><dd>Désélectionner, puis retirer la mise en évidence</dd>
           <dt>← →</dt><dd>Élément précédent ou suivant</dd>
           <dt>⇧ ← →</dt><dd>Mouvement précédent ou suivant</dd>
           <dt>↑ ↓</dt><dd>Feuilleter la pile de l’œuvre choisie</dd>
@@ -767,49 +678,6 @@
   .timeline-focus button:hover {
     background: var(--bg-secondary);
     color: var(--accent);
-  }
-
-  .timeline-tip {
-    position: absolute;
-    z-index: 6;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-    animation: tip-in 90ms ease-out;
-  }
-
-  @keyframes tip-in {
-    from { opacity: 0; }
-  }
-
-  .timeline-panel {
-    position: absolute;
-    z-index: 5;
-    top: .7rem;
-    right: .75rem;
-    animation: panel-in 180ms ease-out;
-  }
-
-  @keyframes panel-in {
-    from { opacity: 0; transform: translateX(10px); }
-  }
-
-  .timeline-panel.is-sheet {
-    top: auto;
-    right: .5rem;
-    bottom: .5rem;
-    left: .5rem;
-    animation-name: sheet-in;
-  }
-
-  .timeline-panel.is-sheet :global(.info-card) { max-height: inherit; }
-
-  @keyframes sheet-in {
-    from { opacity: 0; transform: translateY(12px); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .timeline-tip, .timeline-panel { animation: none; }
   }
 
   .timeline-help {
