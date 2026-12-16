@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Timeline from '../components/timeline/Timeline.svelte';
+import { ART_HOME } from '../lib/site-links';
+---
+
+<BaseLayout gallery title="À travers le temps · Frise de l’art chrétien"
+  description="Explorez la frise chronologique de l’art chrétien. Parcourez les œuvres et les vies des artistes par siècle, école et mouvement artistique.">
+  <link slot="head" rel="preload" as="fetch" href="/frise.json" crossorigin="anonymous" />
+  <main class="page-wrap">
+    <header>
+      <a class="eyebrow" href={ART_HOME}>← Contempler</a>
+      <h1>À travers le temps</h1>
+    </header>
+    <Timeline client:load />
+    <noscript>Activez JavaScript pour explorer la frise ou parcourez les <a href="/oeuvres">œuvres</a> et les <a href="/personnalites">personnalités</a>.</noscript>
+  </main>
+</BaseLayout>
+
+<style>
+  main { padding-block: var(--page-start) var(--editorial-section-space); }
+  header { margin-bottom: 1.25rem; }
+  a { color: var(--text-muted); text-decoration: none; }
+  a:hover { color: var(--accent); }
+  h1 { margin-top: .4rem; font-size: clamp(2.3rem, 5vw, 4.2rem); }
+  @media (max-width: 900px) {
+    main { padding-top: .8rem; }
+    header { margin-bottom: .9rem; }
+  }
+</style>

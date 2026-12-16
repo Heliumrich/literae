@@ -60,7 +60,8 @@ for (const profile of imageProfiles) {
   test(`les bandeaux choisissent une variante adaptée sur ${profile.name}`, async ({ browser, baseURL }, info) => {
     const context = await browser.newContext({
       baseURL, viewport: profile.viewport, deviceScaleFactor: profile.scale,
-      isMobile: profile.mobile, hasTouch: profile.mobile,
+      // Do not inherit the default Pixel 7 screen during the image preload scan.
+      ...(profile.mobile ? devices['Pixel 9'] : { screen: profile.viewport, isMobile: false, hasTouch: false }),
     });
     try {
       const page = await context.newPage();

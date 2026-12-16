@@ -10,7 +10,7 @@ Literae privilégie la génération statique. Directus fournit les métadonnées
 | Œuvres, personnalités, prières, musique et ouvrages Directus | Build | HTML et JSON statiques |
 | Filtres, thème et visionneuse | Navigateur | JavaScript natif |
 | Lecteur des ouvrages | Navigateur | TypeScript natif + EPUB.js, sur les fiches uniquement |
-| Comparateur | Navigateur | Unique îlot Svelte |
+| Comparateur et frise de la galerie | Navigateur | Un îlot Svelte par page |
 | Requête de versets et navigation | Serveur | `/api/bible/verses` |
 
 La liste des traductions est lue dans SQLite pendant le build, enrichie par `src/lib/bible-translations.ts`, puis sérialisée dans les propriétés de l’îlot. L’analyse des références bibliques se fait directement dans le navigateur. Une seule route ouvre donc la base serveur `bible.db` à l’exécution. Le mode [PWA hors ligne](PWA.md) propose séparément une copie statique versionnée de cette base, interrogée par SQLite WebAssembly dans un worker du navigateur. Les requêtes SQL et la navigation sont partagées avec la route Node dans `bible-query.ts`. Cette même route accepte aussi les paramètres PWA de vérification et de transfert ; `releases-route.ts` et `releases-server.ts` isolent ce relais GitHub côté Node. Le téléphone ne télécharge pas directement depuis GitHub.
@@ -23,6 +23,8 @@ La bibliothèque conserve ses notices statiques : `books-server.ts` lit les ouvr
 
 La musique conserve la même frontière : `music-server.ts` lit les artistes publiés et les albums avec leurs participations via `albums.artists`. Les relations sont croisées avec les artistes publiés, sans exposer les brouillons. Les descriptions Markdown sont rendues au build avec `micromark` (HTML brut et protocoles dangereux désactivés). `music-client.ts` filtre uniquement les catalogues JSON statiques et partage le rendu des cartes avec le pré-rendu. Les liens YouTube, Spotify et sites officiels sont des liens externes HTTP(S), sans SDK de lecture.
 
+La page `/frise` hydrate un seul composant Svelte. Son catalogue `/frise.json` provient des mêmes fiches publiées que la galerie. Le build conserve les dates originales et calcule leur position sur l’axe. La vue linéaire empile verticalement les vignettes dont les dates sont trop proches et ne monte que les couches voisines de l’écran. La vue par périodes utilise des intervalles de largeur proportionnelle à leur durée. Toutes deux partagent les filtres, la fiche active et la visionneuse de la galerie.
+
 Les listes et les fiches issues de Directus sont figées à chaque build. Après une modification du CMS, un nouveau `npm run build` publie le nouvel état. Les images de la galerie utilisent les URL de même origine sous `/art-media/`. Les autres assets conservent leurs URL Directus.
 
 En cas d’indisponibilité temporaire de Directus, le build conserve les fallbacks prévus pour les pages principales, mais il est préférable de contrôler le nombre de pages générées avant déploiement.
@@ -33,5 +35,5 @@ En cas d’indisponibilité temporaire de Directus, le build conserve les fallba
 
 - `output: "static"` dans la configuration Astro ;
 - un seul fichier avec `prerender = false` ;
-- un seul composant hydraté, le comparateur Svelte ;
+- deux composants hydratés, le comparateur et la frise ;
 - le pré-rendu explicite des catalogues JSON.

@@ -29,7 +29,10 @@ const featuredImage = artworkHeroImage(featured);
             Une collection d’œuvres chrétiennes à regarder lentement, accompagnées
             de leurs artistes, de leur histoire et des figures qu’elles représentent.
           </p>
-          <a href="/oeuvres" class="editorial-button">Parcourir les œuvres <span aria-hidden="true">→</span></a>
+          <div class="art-actions">
+            <a href="/oeuvres" class="editorial-button">Parcourir les œuvres <span aria-hidden="true">→</span></a>
+            <a href="/frise" class="editorial-button-secondary">À travers le temps <span aria-hidden="true">→</span></a>
+          </div>
         </div>
 
         <div class="art-hero-image artwork-hero-media">
@@ -89,6 +92,12 @@ const featuredImage = artworkHeroImage(featured);
         <p>Artistes, saints, souverains et écrivains</p>
         <span>{people.length} <small>{people.length > 1 ? "notices" : "notice"}</small></span>
       </a>
+      <a class="art-timeline" href="/frise">
+        <p class="eyebrow">Frise chronologique</p>
+        <h2>À travers le temps</h2>
+        <p>Explorer les œuvres et les artistes au fil des siècles et des mouvements.</p>
+        <span aria-hidden="true">→</span>
+      </a>
     </section>
 
   </main>
@@ -124,8 +133,10 @@ const featuredImage = artworkHeroImage(featured);
     font-size: clamp(.9rem, 1.7svh, 1.16rem);
   }
 
-  .art-hero-copy .editorial-button {
-    align-self: flex-start;
+  .art-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
     margin-top: clamp(.75rem, 2svh, 2.2rem);
   }
 
@@ -174,6 +185,13 @@ const featuredImage = artworkHeroImage(featured);
     padding-right: 0;
     padding-left: 3rem;
     border-left: 1px solid var(--border);
+  }
+
+  .art-gateways > a.art-timeline {
+    grid-column: 1 / -1;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 0;
   }
 
   .art-gateways h2 {
@@ -233,7 +251,14 @@ const featuredImage = artworkHeroImage(featured);
 
   }
 
+  @media (max-width: 1100px) {
+    .art-actions { gap: .4rem; }
+    .art-actions a { font-size: .7rem; padding-inline: .65rem; letter-spacing: .02em; }
+  }
+
   @media (max-width: 600px) {
+    .art-actions a { flex: 1; gap: .3rem; padding: .4rem; line-height: 1.25; text-align: center; }
+    .art-gateways .art-timeline h2 { font-size: clamp(2rem, 9vw, 2.8rem); }
     .art-gateways {
       grid-template-columns: 1fr;
     }
@@ -261,6 +286,7 @@ const featuredImage = artworkHeroImage(featured);
 
   @media (orientation: landscape) and (max-height: 600px) {
     .art-hero-copy { padding-block: 1rem; }
+    .art-actions a { flex: 1; min-height: 2.5rem; line-height: 1.15; text-align: center; padding: .25rem; }
     .art-hero h1 { margin-top: .5rem; }
   }
 
