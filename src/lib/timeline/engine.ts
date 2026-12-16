@@ -230,6 +230,8 @@ export class TimelineEngine {
   setFocus(focus: Focus, fly = true) {
     this.focus = focus;
     this.grouping = '';
+    // A selected work hidden by the new highlight is let go.
+    if (this.selected?.kind === 'work' && !this.matchesWork(this.nodes[this.selected.index].work)) this.selected = null;
     this.callbacks.focus(focus);
     if (fly && focus?.kind === 'movement') {
       const item = MOVEMENT_BY_ID.get(focus.id)!;
@@ -256,7 +258,9 @@ export class TimelineEngine {
   }
 
   showAll(animate = true) {
-    const mids = this.dated.map(i => this.nodes[i].mid);
+    // With a highlight, "all" means all of its works.
+    const shown = this.dated.filter(i => this.matchesWork(this.nodes[i].work));
+    const mids = (shown.length ? shown : this.dated).map(i => this.nodes[i].mid);
     const start = mids.length ? mids[Math.floor(mids.length * 0.005)] : 1300;
     const end = mids.length ? mids[Math.ceil(mids.length * 0.995) - 1] : 1950;
     if (animate) this.flyToRange(start, end);
@@ -930,16 +934,23 @@ export class TimelineEngine {
     this.grouping = key;
     this.bin = bin;
     const groups = new Map<number, number[]>();
+    for (const node of this.nodes) node.pile = -1;
     for (const index of this.dated) {
+      // A highlighted movement or artist keeps only its own works: piles shrink and are easier
+      // to browse, and their counts are those of the highlight.
+      if (!this.matchesWork(this.nodes[index].work)) {
+        this.nodes[index].placed = false;
+        this.nodes[index].rect = null;
+        continue;
+      }
       const slot = Math.floor(this.nodes[index].mid / bin);
       if (!groups.has(slot)) groups.set(slot, []);
       groups.get(slot)!.push(index);
     }
     this.piles = [...groups].sort((a, b) => a[0] - b[0]).map(([slot, items]) => ({
       bin: slot,
-      // The best ranked work, among those matching the focus, covers the pile.
-      items: items.sort((a, b) => Number(this.matchesWork(this.nodes[b].work)) - Number(this.matchesWork(this.nodes[a].work))
-        || this.nodes[a].work.rank - this.nodes[b].work.rank),
+      // The best ranked work covers the pile.
+      items: items.sort((a, b) => this.nodes[a].work.rank - this.nodes[b].work.rank),
       x: 0, top: 0, rise: 0, width: 0, openTop: 0,
     }));
     this.piles.forEach((pile, p) => pile.items.forEach(index => { this.nodes[index].pile = p; }));
@@ -996,9 +1007,11 @@ export class TimelineEngine {
       for (const index of pile.items) {
         const node = this.nodes[index];
         if (!node.placed) {
+          // Works that come back (a highlight removed, a pile entering the view) fade in.
           node.x = node.tx; node.y = node.ty; node.z = node.tz; node.w = node.tw; node.h = node.th;
-          node.alpha = node.talpha; node.shade = node.tshade; node.dim = node.tdim;
+          node.alpha = 0; node.shade = node.tshade; node.dim = node.tdim;
           node.placed = true;
+          moving = true;
           continue;
         }
         node.x = shift(node.x);
@@ -1065,7 +1078,7 @@ export class TimelineEngine {
       node.th = h;
       node.talpha = i <= visible ? 1 : 0;
       node.tshade = Math.min(0.42, layer * 0.028);
-      node.tdim = this.matchesWork(node.work) ? 0 : 1;
+      node.tdim = 0;
     });
   }
 
@@ -1124,7 +1137,7 @@ export class TimelineEngine {
       node.th = h;
       node.talpha = 1;
       node.tshade = 0;
-      node.tdim = this.matchesWork(node.work) ? 0 : 0.85;
+      node.tdim = 0;
     });
     this.pulled = focus >= 0 ? pile.items[focus] : -1;
     if (under >= 0) this.hover = { kind: 'work', index: pile.items[under] };

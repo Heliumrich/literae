@@ -319,6 +319,7 @@
         </dl>
         <p>
           Les bordures suivent le mouvement de l’œuvre ; une bordure plus fine indique un mouvement repris de l’artiste.
+          Mettre un mouvement ou un artiste en évidence ne garde que ses œuvres.
           Les dates des mouvements sont indicatives.
           {#if undated}{undated} {undated > 1 ? 'œuvres sans datation n’apparaissent' : 'œuvre sans datation n’apparaît'} pas sur la frise.{/if}
         </p>
