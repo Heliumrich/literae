@@ -1,13 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modernizeText } from '../../src/lib/reader/text.ts';
-import { parseSettings, readerCss } from '../../src/lib/reader/preferences.ts';
+import { isTitleLine, parseSettings, readerCss } from '../../src/lib/reader/preferences.ts';
 import { lastEditionKey, legacyProgressForFile, parseProgress, progressKey } from '../../src/lib/reader/progress.ts';
 
 test('ignore les réglages corrompus et borne la typographie', () => {
-  assert.deepEqual(parseSettings(null), { font: 'site', size: 20, margin: 32, justify: false, hyphenate: true, modernize: true, palette: 'auto' });
-  assert.deepEqual(parseSettings({ font: 'url(evil)', size: 999, margin: -2, palette: '__proto__', justify: true }),
-    { font: 'site', size: 32, margin: 8, palette: 'auto', justify: true, hyphenate: true, modernize: true });
+  assert.deepEqual(parseSettings(null), { font: 'site', size: 20, margin: 32, justify: false, hyphenate: true, modernize: true, indent: false, palette: 'auto' });
+  assert.deepEqual(parseSettings({ font: 'url(evil)', size: 999, margin: -2, palette: '__proto__', justify: true, indent: 'yes' }),
+    { font: 'site', size: 32, margin: 8, palette: 'auto', justify: true, hyphenate: true, modernize: true, indent: false });
+});
+
+test('le retrait de paragraphe est facultatif et épargne les lignes de titre', () => {
+  const css = (indent) => readerCss({ ...parseSettings(null), indent }, false, 'https://literae.ch');
+  assert.doesNotMatch(css(false), /text-indent: 1\.5em/);
+  assert.match(css(true), /p:not\(\.literae-title-line\)[^{]*\{ text-indent: 1\.5em/);
+  const plain = { afterTitle: false, emphasized: false };
+  const under = { afterTitle: true, emphasized: false };
+  assert.equal(isTitleLine('Décembre 1824.', under), true);
+  assert.equal(isTitleLine('AMOURS IMPURS.', plain), true);
+  assert.equal(isTitleLine('Amours impurs. — Il tombe à dix-neuf ans dans l’hérésie des Manichéens. — Prières et larmes de sa mère.', { afterTitle: true, emphasized: true }), true);
+  assert.equal(isTitleLine('La nuit plus humide à présent, et mûrisseuse de fruits, étendait sur la campagne ses ailes frissonnantes. Le sang des plantes et celui des hommes se renouvelait.', under), false);
+  assert.equal(isTitleLine('Oui, dit-elle.', plain), false);
+  assert.equal(isTitleLine('Il vint. Elle partit.', under), false);
+  assert.equal(isTitleLine('', under), false);
 });
 test('chaque UUID de fichier conserve son signet, sans tronquer les identifiants', () => {
   const a = '11111111-1111-4111-8111-111111111111';

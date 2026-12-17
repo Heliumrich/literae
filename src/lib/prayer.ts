@@ -15,7 +15,7 @@ export type Prayer = {
 };
 
 export function prayerTitle(p: Prayer) {
-  return p.title_french?.trim() || p.title_latin?.trim() || "Sans titre";
+  return formatFrenchText(p.title_french?.trim() || p.title_latin?.trim() || "Sans titre");
 }
 
 export function plainText(src: string | null | undefined) {

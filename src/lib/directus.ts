@@ -123,7 +123,8 @@ export function stripArtworkAttribution(title: string) {
 }
 
 export function getArtworkTitle(work: ArtworkTitles) {
-  return stripArtworkAttribution(artworkTitle(work));
+  // French punctuation keeps its preceding space unbreakable: « Qui est là ? ».
+  return formatFrenchText(stripArtworkAttribution(artworkTitle(work)));
 }
 
 export function getArtworkArtist(work: ArtworkTitles & { artist?: { name?: string | null } | string | null }) {

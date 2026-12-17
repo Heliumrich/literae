@@ -2,7 +2,7 @@ import type { Book, Contents, Location, Rendition } from 'epubjs';
 import { EpubNotes } from './notes';
 import { bibleContextForSource, readerBibleProfile } from './bible-profile';
 import { ReaderToc } from './toc';
-import { modernizeDocument, modernizeText } from './text';
+import { markTitleLines, modernizeDocument, modernizeText } from './text';
 import type Section from 'epubjs/types/section';
 import type { BookEdition } from '../books';
 import { mountSpeechControls } from '../tts/controls';
@@ -285,6 +285,7 @@ async function initReader(root: HTMLElement) {
       .literae-cover { height: 100%; position: relative; }
     ` : readerCss(settings, dark(), location.origin);
     modernizeDocument(doc, settings.modernize);
+    markTitleLines(doc);
     doc.documentElement.toggleAttribute('data-speech-seek', !!listening || choosingParagraph);
     notes?.refreshInline(doc);
     doc.documentElement.lang ||= 'fr';
@@ -299,6 +300,7 @@ async function initReader(root: HTMLElement) {
     el<HTMLInputElement>('justify').checked = settings.justify;
     el<HTMLInputElement>('hyphenate').checked = settings.hyphenate;
     el<HTMLInputElement>('modernize').checked = settings.modernize;
+    el<HTMLInputElement>('indent').checked = settings.indent;
     el<HTMLOutputElement>('size-label').value = `${settings.size} px`;
     el<HTMLOutputElement>('margin-label').value = `${settings.margin} px`;
     updatePalette();
@@ -589,9 +591,9 @@ async function initReader(root: HTMLElement) {
     }, 160);
   }
 
-  for (const name of ['font', 'size', 'margin', 'palette', 'justify', 'hyphenate', 'modernize'] as const) {
+  for (const name of ['font', 'size', 'margin', 'palette', 'justify', 'hyphenate', 'modernize', 'indent'] as const) {
     el<HTMLInputElement | HTMLSelectElement>(name).addEventListener('input', () => {
-      settings = parseSettings({ ...settings, [name]: name === 'justify' || name === 'hyphenate' || name === 'modernize' ? el<HTMLInputElement>(name).checked
+      settings = parseSettings({ ...settings, [name]: name === 'justify' || name === 'hyphenate' || name === 'modernize' || name === 'indent' ? el<HTMLInputElement>(name).checked
         : name === 'size' || name === 'margin' ? Number(el<HTMLInputElement>(name).value) : el<HTMLSelectElement>(name).value });
       applySettings();
     });

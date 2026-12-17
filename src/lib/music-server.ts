@@ -1,6 +1,7 @@
 import { fetchAllFromDirectus, fileIdOf, getAssetURL } from './directus';
 import { parseTags } from './catalog';
 import { externalMusicUrl, musicTypes, type MusicAlbum, type MusicalArtist } from './music';
+import { formatFrenchText } from './french-typography';
 
 type Row = Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -25,7 +26,7 @@ export function normalizeMusicCatalog(artistRows: Row[], albumRows: Row[], links
       credits.set(artist.id, { artist, roles: [...new Set([...(existing?.roles ?? []), ...musicTypes(link.roles)])] });
     }
     return {
-      id: relationId(row.id), slug: text(row.slug), title: text(row.title), description: text(row.description),
+      id: relationId(row.id), slug: text(row.slug), title: formatFrenchText(text(row.title)), description: text(row.description),
       cover: getAssetURL(fileIdOf(row.cover_image), 'medium'),
       year: row.release_year && Number.isFinite(Number(row.release_year)) ? Number(row.release_year) : null,
       tags: [...new Set(parseTags(row.tags))], credits: [...credits.values()],

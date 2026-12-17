@@ -43,7 +43,7 @@ export async function fetchBooks(order: BookOrder = 'selection'): Promise<Librar
   const books: LibraryBook[] = rows.filter(row => !row.archived && row.id && row.title).map(row => ({
     id: String(row.id),
     slug: bookSlug(row, used),
-    title: row.title, description: formatFrenchText(row.short_description || ''),
+    title: formatFrenchText(row.title), description: formatFrenchText(row.short_description || ''),
     cover: row.cover_image
       ? `${getAssetURL(row.cover_image.id, 'thumbnail')}&v=${assetRevision(row.cover_image)}` : null,
     author: row.author?.status === 'published' && row.author.slug
