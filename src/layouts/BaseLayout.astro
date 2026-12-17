@@ -9,6 +9,8 @@ interface Props {
   title: string;
   description: string;
   gallery?: boolean;
+  /** Full-screen applications such as the timeline leave the footer out. */
+  footer?: boolean;
   canonicalPath?: string;
   preconnectImage?: string | null;
   preconnectFetch?: string;
@@ -18,6 +20,7 @@ const {
   title,
   description: sourceDescription,
   gallery = false,
+  footer = true,
   canonicalPath: explicitCanonicalPath,
   preconnectImage,
   preconnectFetch,
@@ -28,7 +31,8 @@ const fullTitle = title === "Literae" ? title : `${title} – Literae`;
 // Canonical URLs keep real pagination paths and never include filter/search parameters.
 const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const isArtPath =
-  pathname === "/art" || pathname === "/frise" ||
+  pathname === "/art" ||
+  pathname === "/frise" ||
   pathname.startsWith("/oeuvres") ||
   pathname.startsWith("/personnalites");
 const canonicalPath = explicitCanonicalPath || (pathname === "/art" && MAIN_ORIGIN !== ART_ORIGIN ? "/" : pathname);
@@ -85,7 +89,7 @@ const preconnectOrigin = assetUrl && /^https?:$/.test(assetUrl.protocol) && asse
         <slot />
       </div>
       <slot name="app-footer" />
-      <Footer />
+      {footer && <Footer />}
     </div>
     {
       gallery && (

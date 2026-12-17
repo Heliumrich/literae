@@ -1,243 +1,820 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { setLightboxGallery } from '../../lib/lightbox';
-  import { eras, periods, movements, matchesMovement } from '../../lib/timeline/movements';
-  import {
-    bounds, clampWindow, contains, href, label, lightbox, placed, span, zoom,
-    type Catalogue, type Mode, type Placed, type WindowYears,
-  } from '../../lib/timeline/model';
-  import Chart from './Chart.svelte';
-  import Inspector from './Inspector.svelte';
+  import { onMount } from 'svelte';
+  import type { TimelineCatalogue } from '../../lib/timeline/catalogue';
+  import { TimelineEngine, previewUrl, thumbUrl, type Focus, type Target, type View } from '../../lib/timeline/engine';
+  import { MOVEMENTS, MOVEMENT_BY_ID, movementColor, rgbCss } from '../../lib/timeline/movements';
+  import { normalizeText } from '../../lib/catalog';
+  import { openLightboxItems, type LightboxItem } from '../../lib/lightbox';
 
-  let data = $state.raw<Catalogue>();
-  let failed = $state(false);
-  let mode = $state<Mode>('works');
-  let filter = $state('');
-  let range = $state<WindowYears>({ from: 1300, to: 1999 });
-  let choice = $state.raw<Placed>();
-  let list = $state<HTMLDetailsElement>();
-  let listOpen = $state(false);
-  let domain = $derived(bounds(data ? [...data.works, ...data.artists].filter(placed) : []));
-  let entries = $derived(data?.[mode] ?? []);
-  let dated = $derived(entries.filter(placed));
-  let undated = $derived(entries.filter(item => !placed(item)));
-  let counts = $derived(movements.map(m => dated.filter(item => matchesMovement(item.movements, m.name)).length));
-  let filtered = $derived(dated.filter(item => matchesMovement(item.movements, filter)));
-  let chronological = $derived([...filtered].sort((a, b) => a.year - b.year));
-  let visible = $derived(filtered.filter(item => contains(range, item.year)));
-  let ordered = $derived(chronological.filter(item => contains(range, item.year)));
-  let current = $derived(choice && visible.includes(choice) ? choice : visible[0]);
-  let cursor = $derived(chronological.indexOf(current));
-  let noun = $derived(mode === 'works' ? 'œuvre' : 'artiste');
+  let { artHome = '/art' }: { artHome?: string } = $props();
 
-  async function load() {
-    failed = false;
-    try {
-      const response = await fetch('/frise.json');
-      if (!response.ok) throw new Error();
-      data = await response.json();
-      range = domain;
-    } catch { failed = true; }
+  const VIEWS: { id: View; label: string; param: string }[] = [
+    { id: 'works', label: 'Œuvres', param: 'oeuvres' },
+    { id: 'artists', label: 'Artistes', param: 'artistes' },
+    { id: 'movements', label: 'Mouvements', param: 'mouvements' },
+  ];
+
+  let data = $state.raw<TimelineCatalogue | null>(null);
+  let failure = $state('');
+  let view = $state<View>('works');
+  let focus = $state<Focus>(null);
+  let range = $state({ start: 0, end: 0 });
+  let query = $state('');
+  let searchOpen = $state(false);
+  let active = $state(0);
+  let help = $state(false);
+  let settings = $state(false);
+  const LARGE_KEY = 'literae-frise-grandes-vignettes';
+  let large = $state(false);
+
+  function setLarge(next: boolean) {
+    large = next;
+    engine?.setLarge(next);
+    try { localStorage.setItem(LARGE_KEY, next ? '1' : '0'); } catch { /* private mode */ }
   }
+  let fullscreen = $state(false);
+  let theme = $state<'light' | 'dark'>('light');
 
-  onMount(() => { void load(); });
-  $effect(() => {
-    setLightboxGallery(mode === 'works' ? chronological.map(lightbox) : []);
-    return () => setLightboxGallery([]);
+  let app: HTMLElement;
+  let stage: HTMLDivElement;
+  let glCanvas: HTMLCanvasElement;
+  let textCanvas: HTMLCanvasElement;
+  let engine = $state.raw<TimelineEngine | null>(null);
+
+  const datedWorks = $derived(data ? data.works.filter(work => work.start !== undefined) : []);
+  const undated = $derived(data ? data.works.length - datedWorks.length : 0);
+  const focusLabel = $derived.by(() => {
+    if (!focus || !data) return '';
+    if (focus.kind === 'movement') return MOVEMENT_BY_ID.get(focus.id)?.label ?? '';
+    const slug = focus.slug;
+    return data.artists.find(artist => artist.slug === slug)?.name ?? slug;
   });
 
-  function move(next: WindowYears) {
-    if (range.from === next.from && range.to === next.to) return;
-    range = { from: next.from, to: next.to };
-    if (choice && !contains(range, choice.year)) choice = undefined;
+  type Result = { target: Target | null; focus?: Focus; label: string; detail: string; kind: string; image?: string };
+  const results = $derived.by((): Result[] => {
+    const text = normalizeText(query);
+    if (!data || text.length < 2) return [];
+    const tokens = text.split(' ');
+    const hit = (value: string) => {
+      const haystack = normalizeText(value);
+      return tokens.every(token => haystack.includes(token));
+    };
+    const movements: Result[] = MOVEMENTS.filter(item => hit(item.label)).slice(0, 3).map(item => ({
+      target: { kind: 'movement', id: item.id }, focus: { kind: 'movement', id: item.id },
+      label: item.label, detail: `${item.start} – ${item.end >= 2026 ? 'aujourd’hui' : item.end}`, kind: 'Mouvement',
+    }));
+    const artists: Result[] = data.artists.map((artist, index) => ({ artist, index }))
+      .filter(({ artist }) => hit(artist.name))
+      .sort((a, b) => b.artist.works - a.artist.works)
+      .slice(0, 5)
+      .map(({ artist, index }) => ({ target: { kind: 'artist', index }, label: artist.name, detail: artist.life, kind: 'Artiste', image: artist.photo }));
+    const works: Result[] = data.works.map((work, index) => ({ work, index }))
+      .filter(({ work }) => work.start !== undefined && hit(`${work.title} ${work.artistName ?? ''}`))
+      .slice(0, 6)
+      .map(({ work, index }) => ({
+        target: { kind: 'work', index }, label: work.title,
+        detail: [work.artistName, work.date].filter(Boolean).join(' · '), kind: 'Œuvre', image: thumbUrl(work.key),
+      }));
+    return [...movements, ...artists, ...works];
+  });
+
+  /* Engine callbacks ----------------------------------------------------------------------- */
+
+  function lightboxItem(index: number): LightboxItem {
+    const work = data!.works[index];
+    return {
+      alt: work.title,
+      href: `/oeuvres/${work.slug}`,
+      preview: previewUrl(work.key),
+      dzi: `/art-media/${work.key}/image.dzi`,
+      epic: work.epic,
+    };
   }
 
-  function zoomIn() {
-    // Repeated presses can narrow the view all the way to the selected year.
-    if (!choice) return move(zoom(domain, range, .5));
-    const size = Math.ceil(span(range) / 2);
-    move(clampWindow(domain, choice.year - Math.floor(size / 2), size));
-  }
 
-  function pan(direction: number) {
-    const step = Math.max(1, Math.round(span(range) / 5));
-    move(clampWindow(domain, range.from + direction * step, span(range)));
-  }
-
-  function switchMode(next: Mode) {
-    if (mode === next) return;
-    mode = next;
-    choice = undefined;
-    if (!filtered.length) filter = '';
-  }
-
-  function selectMovement(id: string) {
-    filter = id;
-    choice = undefined;
-    if (!id || !chronological.length) return move(domain);
-    move({ from: chronological[0].year, to: chronological.at(-1)!.year });
-  }
-
-  const landmarks = [...eras, ...periods];
-  function frame(index: number) {
-    const { start, end } = landmarks[index];
-    move({ from: Math.max(domain.from, start), to: Math.min(domain.to, end - 1) });
-  }
-
-  function step(direction: number) {
-    const item = chronological[cursor + direction];
-    if (!item) return;
-    if (!contains(range, item.year)) {
-      move(clampWindow(domain, item.year - (span(range) - 1) / 2, span(range)));
+  function open(target: Target) {
+    if (!data) return;
+    if (target.kind === 'work') {
+      // The viewer's arrows follow the tiles of the timeline, within the highlighted movement.
+      const order = engine?.viewerOrder() ?? [];
+      let start = order.indexOf(target.index);
+      if (start < 0) {
+        order.unshift(target.index);
+        start = 0;
+      }
+      openLightboxItems(order.map(lightboxItem), start, stage);
+    } else if (target.kind === 'movement' || data.artists[target.index].works) {
+      // An artist or a movement shows its works, highlighted on the timeline.
+      focusOn(target, 'works');
     }
-    choice = item;
   }
 
-  async function inspect(group: WindowYears) {
-    move(group);
-    if (span(group) === 1 && list) {
-      listOpen = true;
-      await tick();
-      list.scrollIntoView({ block: 'nearest' });
+  function focusOn(target: Target, next: 'works' | 'artists') {
+    if (!engine || !data) return;
+    const wanted: Focus = target.kind === 'artist'
+      ? { kind: 'artist', slug: data.artists[target.index].slug }
+      : target.kind === 'movement' ? { kind: 'movement', id: target.id } : null;
+    setView(next);
+    engine.select(null);
+    engine.setFocus(wanted);
+  }
+
+  function setView(next: View) {
+    view = next;
+    engine?.setView(next);
+    syncUrl();
+  }
+
+  function clearFocus() {
+    engine?.setFocus(null, false);
+  }
+
+  function choose(result: Result) {
+    query = '';
+    searchOpen = false;
+    if (!engine) return;
+    if (result.focus) {
+      if (view === 'movements') engine.reveal(result.target!);
+      else engine.setFocus(result.focus);
+      return;
+    }
+    if (result.target?.kind === 'artist' && view === 'works' && data!.artists[result.target.index].works) {
+      engine.setFocus({ kind: 'artist', slug: data!.artists[result.target.index].slug });
+      return;
+    }
+    if (result.target) {
+      if (result.target.kind === 'artist') view = 'artists';
+      if (result.target.kind === 'work') view = 'works';
+      engine.reveal(result.target);
     }
   }
+
+  function onSearchKey(event: KeyboardEvent) {
+    if (event.key === 'ArrowDown') { active = Math.min(results.length - 1, active + 1); event.preventDefault(); }
+    else if (event.key === 'ArrowUp') { active = Math.max(0, active - 1); event.preventDefault(); }
+    else if (event.key === 'Enter' && results[active]) { choose(results[active]); event.preventDefault(); }
+    else if (event.key === 'Escape') { query = ''; searchOpen = false; (event.target as HTMLElement).blur(); }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void app.requestFullscreen?.();
+  }
+
+  /* URL ------------------------------------------------------------------------------------ */
+
+  function syncUrl() {
+    const url = new URL(location.href);
+    url.search = '';
+    const param = VIEWS.find(item => item.id === view)?.param;
+    if (view !== 'works' && param) url.searchParams.set('vue', param);
+    if (focus?.kind === 'movement') url.searchParams.set('mouvement', focus.id);
+    if (focus?.kind === 'artist') url.searchParams.set('artiste', focus.slug);
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }
+
+  function readUrl(catalogue: TimelineCatalogue) {
+    const params = new URLSearchParams(location.search);
+    const wanted = VIEWS.find(item => item.param === params.get('vue'));
+    if (wanted) setView(wanted.id);
+    const movement = params.get('mouvement');
+    const artist = params.get('artiste');
+    if (movement && MOVEMENT_BY_ID.has(movement)) engine!.setFocus({ kind: 'movement', id: movement });
+    else if (artist && catalogue.artists.some(item => item.slug === artist)) engine!.setFocus({ kind: 'artist', slug: artist });
+    const work = params.get('oeuvre');
+    const index = work ? catalogue.works.findIndex(item => item.slug === work) : -1;
+    if (index >= 0) engine!.reveal({ kind: 'work', index });
+  }
+
+  onMount(() => {
+    theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const observer = new MutationObserver(() => {
+      theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const onFullscreen = () => { fullscreen = document.fullscreenElement === app; };
+    document.addEventListener('fullscreenchange', onFullscreen);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch('/frise.json');
+        if (!response.ok) throw new Error(String(response.status));
+        const catalogue = await response.json() as TimelineCatalogue;
+        if (cancelled) return;
+        await document.fonts?.ready;
+        data = catalogue;
+        engine = new TimelineEngine(stage, glCanvas, textCanvas, catalogue, {
+          focus: next => { focus = next; syncUrl(); },
+          range: next => { range = next; },
+          open,
+        });
+        try { large = localStorage.getItem(LARGE_KEY) === '1'; } catch { /* private mode */ }
+        engine.setLarge(large);
+        readUrl(catalogue);
+      } catch (error) {
+        console.error(error);
+        failure = error instanceof Error && /webgl/i.test(error.message)
+          ? 'Votre navigateur ne permet pas l’affichage 3D (WebGL) nécessaire à la frise.'
+          : 'La frise n’a pas pu être chargée.';
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      engine?.destroy();
+    };
+  });
 </script>
 
-{#if failed}
-  <p role="alert">La frise n’a pas pu être chargée. <button class="editorial-link" onclick={load}>Réessayer</button></p>
-{:else if !data}
-  <p class="loading" role="status">Chargement de la frise…</p>
-{:else}
-  <section class="timeline" aria-label="Frise chronologique">
-    <div class="toolbar">
-      <div class="modes" role="group" aria-label="Afficher sur la frise">
-        <button aria-pressed={mode === 'works'} onclick={() => switchMode('works')}>Œuvres</button>
-        <button aria-pressed={mode === 'artists'} onclick={() => switchMode('artists')}>Artistes</button>
+<section class="timeline-app" class:is-fullscreen={fullscreen} bind:this={app} aria-label="Frise chronologique">
+  <header class="timeline-bar">
+    <div class="timeline-title">
+      <a href={artHome} class="timeline-back" aria-label="Retour à Contempler"><span aria-hidden="true">←</span></a>
+      <div>
+        <p>Contempler · Frise</p>
+        <h1>À travers le temps</h1>
       </div>
-      <select aria-label="Mouvement artistique" value={filter} onchange={event => selectMovement(event.currentTarget.value)}>
-        <option value="">Tous les mouvements</option>
-        {#each movements as movement, i}
-          {#if counts[i]}<option value={movement.name}>{movement.name} ({counts[i]})</option>{/if}
-        {/each}
-      </select>
-      <div class="navigation" role="group" aria-label="Période affichée">
-        <button aria-label="Reculer dans le temps" disabled={range.from === domain.from} onclick={() => pan(-1)}>←</button>
-        <div class="period-picker">
-          <strong aria-live="polite">{label(range)} ▾</strong>
-          <select aria-label="Cadrer une période historique" onchange={event => {
-            frame(Number(event.currentTarget.value));
-            event.currentTarget.selectedIndex = 0;
-          }}>
-            <option value="" disabled selected>Choisir une période</option>
-            {#each landmarks as period, i}
-              {#if period.end > domain.from && period.start <= domain.to}
-                <option value={i}>{period.name} · {period.start}–{period.end === Infinity ? 'aujourd’hui' : period.end}</option>
-              {/if}
-            {/each}
-          </select>
-        </div>
-        <button aria-label="Avancer dans le temps" disabled={range.to === domain.to} onclick={() => pan(1)}>→</button>
-      </div>
-      <div class="zoom" role="group" aria-label="Échelle">
-        <button aria-label="Dézoomer" disabled={span(range) === span(domain)} onclick={() => move(zoom(domain, range, 2))}>−</button>
-        <button aria-label="Zoomer" disabled={span(range) === 1} onclick={zoomIn}>+</button>
-        <button class="reset" onclick={() => selectMovement('')}>Tout voir</button>
-      </div>
-    </div>
-    <div class="stage">
-      <Chart {mode} {range} {domain} {filtered} {visible} {current} {move} {inspect}
-        select={item => choice = item} />
-      <Inspector {current} {mode} {step} {cursor} total={chronological.length} reset={() => selectMovement('')} />
     </div>
 
-    <div class="supplement">
-      <details bind:this={list} bind:open={listOpen}>
-        <summary>Liste de la période · {visible.length} {noun}{visible.length > 1 ? 's' : ''}</summary>
-        <div class="entries">
-          {#if listOpen}
-            {#each ordered as item (item.slug)}
-              <a href={href(item)}><span>{item.date}</span> {item.title}{item.artist ? ' · ' + item.artist : ''}</a>
-            {/each}
+    <div class="timeline-views" role="tablist" aria-label="Affichage">
+      {#each VIEWS as item (item.id)}
+        <button type="button" role="tab" aria-selected={view === item.id} class:is-active={view === item.id} onclick={() => setView(item.id)}>
+          {item.label}
+          {#if data}
+            <small>{item.id === 'works' ? datedWorks.length : item.id === 'artists' ? data.artists.length : MOVEMENTS.length}</small>
           {/if}
-        </div>
-      </details>
-      {#if undated.length}
-        <details>
-          <summary>Sans date · {undated.length}</summary>
-          <div class="entries">
-            {#each undated as item}
-              <a href={href(item)}>{item.title}{item.artist ? ' · ' + item.artist : ''}</a>
-            {/each}
-          </div>
-        </details>
-      {/if}
-      <details>
-        <summary>Lire la frise</summary>
-        <p>Faites glisser la frise pour vous déplacer. Cliquez sur les années entre les flèches pour choisir une époque. Pour zoomer, pincez l’écran ou utilisez la molette sur les années. Touchez un bandeau pour cadrer une période ou choisissez un mouvement pour filtrer les fiches.</p>
-        <p>Les bandeaux donnent des repères approximatifs en Europe. Les bordures reprennent les couleurs des mouvements. Une indication « d’après l’artiste » signale que le mouvement provient de sa fiche.</p>
-        <p>Le trait rouge indique la date sélectionnée ou la durée de vie connue de l’artiste. Les dates couvrant plusieurs années et les vies des artistes sont placées à leur milieu. Une date isolée sert de repère. Faute de dates de vie, la frise utilise les œuvres datées et le précise sur la fiche.</p>
-        <p>En vue linéaire, faites défiler la pile verticalement et touchez une image pour la redresser. La vue par périodes donne un aperçu de chaque intervalle. La liste et les flèches de la fiche permettent de les parcourir intégralement, même pour une seule année.</p>
-      </details>
+        </button>
+      {/each}
     </div>
-  </section>
-{/if}
+
+    <div class="timeline-tools">
+      <div class="timeline-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+        <input
+          type="search" placeholder="Œuvre, artiste, mouvement…" aria-label="Rechercher dans la frise"
+          bind:value={query} onfocus={() => { searchOpen = true; }} oninput={() => { searchOpen = true; active = 0; }}
+          onblur={() => setTimeout(() => { searchOpen = false; }, 150)} onkeydown={onSearchKey}
+          role="combobox" aria-expanded={searchOpen && results.length > 0} aria-controls="timeline-results" autocomplete="off"
+        />
+        {#if searchOpen && results.length}
+          <ul id="timeline-results" class="timeline-results" role="listbox">
+            {#each results as result, i (result.kind + result.label + i)}
+              <li role="option" aria-selected={i === active}>
+                <button type="button" class:is-active={i === active} onmousedown={event => event.preventDefault()} onclick={() => choose(result)} onmouseenter={() => { active = i; }}>
+                  {#if result.image}<img src={result.image} alt="" class:is-round={result.kind === 'Artiste'} />{:else}<span class="timeline-swatch" style:--chip={result.target?.kind === 'movement' ? rgbCss(movementColor(result.target.id, theme)) : 'var(--border)'}></span>{/if}
+                  <span><strong>{result.label}</strong><small>{result.kind} · {result.detail}</small></span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+      <button type="button" class="timeline-icon" class:is-active={settings} onclick={() => { settings = !settings; help = false; }} aria-expanded={settings} aria-label="Paramètres" title="Paramètres">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+      </button>
+      <button type="button" class="timeline-icon" onclick={toggleFullscreen} aria-label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} title={fullscreen ? 'Quitter le plein écran' : 'Plein écran'}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {#if fullscreen}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
+        </svg>
+      </button>
+      <button type="button" class="timeline-icon" class:is-active={help} onclick={() => { help = !help; settings = false; }} aria-expanded={help} aria-label="Aide" title="Aide">?</button>
+    </div>
+  </header>
+
+  <div class="timeline-body">
+    <div class="timeline-stage" bind:this={stage} role="application" aria-label="Frise : molette pour zoomer, glisser pour se déplacer, flèches pour avancer pas à pas" tabindex="-1">
+      <canvas bind:this={glCanvas} class="timeline-gl"></canvas>
+      <canvas bind:this={textCanvas} class="timeline-text" aria-hidden="true"></canvas>
+    </div>
+
+    <div class="timeline-controls" role="toolbar" aria-label="Navigation">
+      <div class="timeline-group">
+        <button type="button" onclick={() => engine?.step(-1)} title={`${view === 'works' ? 'Œuvre' : view === 'artists' ? 'Artiste' : 'Mouvement'} précédent (←)`} aria-label="Précédent">‹</button>
+        <button type="button" onclick={() => engine?.step(1)} title={`${view === 'works' ? 'Œuvre' : view === 'artists' ? 'Artiste' : 'Mouvement'} suivant (→)`} aria-label="Suivant">›</button>
+      </div>
+      <div class="timeline-group">
+        <button type="button" onclick={() => engine?.zoomBy(1.6)} title="Dézoomer (−)" aria-label="Dézoomer">−</button>
+        <button type="button" onclick={() => engine?.zoomBy(1 / 1.6)} title="Zoomer (+)" aria-label="Zoomer">+</button>
+        <button type="button" class="timeline-all" onclick={() => engine?.showAll()} title="Tout voir (0)">Tout voir</button>
+      </div>
+      {#if range.end}
+        <p class="timeline-range" aria-live="off">{range.start} – {range.end}</p>
+      {/if}
+      {#if focus}
+        <div class="timeline-focus" style:--chip={focus.kind === 'movement' ? rgbCss(movementColor(focus.id, theme)) : 'var(--accent)'}>
+          <span>{focus.kind === 'movement' ? 'Mouvement' : 'Artiste'}</span>
+          <strong>{focusLabel}</strong>
+          <button type="button" onclick={clearFocus} aria-label="Retirer la mise en évidence">×</button>
+        </div>
+      {/if}
+    </div>
+
+    {#if settings}
+      <aside class="timeline-help timeline-settings" aria-label="Paramètres">
+        <h2>Paramètres</h2>
+        <label class="timeline-option">
+          <input type="checkbox" checked={large} onchange={event => setLarge(event.currentTarget.checked)} />
+          <span>
+            <strong>Grandes vignettes</strong>
+            <small>Des colonnes plus larges, chacune présentée comme une roue avec une œuvre en grand au centre. Survoler une colonne la fait tourner.</small>
+          </span>
+        </label>
+        <button type="button" onclick={() => { settings = false; }}>Fermer</button>
+      </aside>
+    {/if}
+
+    {#if help}
+      <aside class="timeline-help" aria-label="Aide">
+        <h2>Parcourir la frise</h2>
+        <dl>
+          <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
+          <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
+          <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
+          <dt>Pile haute</dt><dd>Elle s’ouvre en roue : bougez le pointeur vers le haut ou le bas pour la faire tourner, près des bords elle tourne seule ; un clic sur l’œuvre du centre l’ouvre, sur une autre l’amène au centre</dd>
+          <dt>Au doigt</dt><dd>Glisser sur une pile la fait tourner, avec élan ; toucher l’œuvre du centre l’ouvre</dd>
+          <dt>Clic sur une œuvre</dt><dd>L’ouvrir dans la visionneuse ; son titre mène à sa notice</dd>
+          <dt>Clic sur un artiste ou un mouvement</dt><dd>Voir ses œuvres sur la frise</dd>
+          <dt>Bande colorée</dt><dd>Cliquer un mouvement le met en évidence</dd>
+          <dt>Entrée</dt><dd>Ouvrir l’œuvre choisie</dd>
+          <dt>Échap</dt><dd>Désélectionner, puis retirer la mise en évidence</dd>
+          <dt>← →</dt><dd>Élément précédent ou suivant</dd>
+          <dt>↑ ↓</dt><dd>Feuilleter la pile de l’œuvre choisie</dd>
+          <dt>+ − 0</dt><dd>Zoomer, dézoomer, tout voir</dd>
+        </dl>
+        <p>
+          Les bordures suivent le mouvement de l’œuvre ; une bordure plus fine indique un mouvement repris de l’artiste.
+          Mettre un mouvement ou un artiste en évidence ne garde que ses œuvres.
+          Les dates des mouvements sont indicatives.
+          {#if undated}{undated} {undated > 1 ? 'œuvres sans datation n’apparaissent' : 'œuvre sans datation n’apparaît'} pas sur la frise.{/if}
+        </p>
+        <button type="button" onclick={() => { help = false; }}>Fermer</button>
+      </aside>
+    {/if}
+
+    {#if !data}
+      <div class="timeline-loading" role="status">
+        {#if failure}
+          <p>{failure}</p>
+          <p><a href="/oeuvres">Parcourir les œuvres</a> · <a href="/personnalites">Les personnalités</a></p>
+        {:else}
+          <span class="timeline-spinner" aria-hidden="true"></span>
+          <p>Préparation de la frise…</p>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</section>
 
 <style>
-  .loading { min-height: 26rem; }
-  .timeline {
-    --sage: #638273;
-    --slate: #697d93;
-    --ochre: var(--gold);
-    --wine: var(--accent);
-    font: .96rem/1.4 var(--type-ui);
+  .timeline-app {
+    position: relative;
+    display: grid;
+    height: 100%;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--type-ui);
+  }
+
+  .timeline-bar {
+    position: relative;
+    z-index: 6;
+    display: grid;
+    align-items: center;
+    gap: .75rem 1.25rem;
+    padding: .55rem clamp(.75rem, 2vw, 1.5rem);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in oklab, var(--bg-secondary) 55%, var(--bg));
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .timeline-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: .75rem;
+  }
+
+  .timeline-title p {
+    color: var(--text-subtle);
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  .timeline-title h1 {
+    overflow: hidden;
+    font-family: var(--type-display);
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.05;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .timeline-back,
+  .timeline-icon {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+  }
+
+  .timeline-back:hover,
+  .timeline-icon:hover,
+  .timeline-icon.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .timeline-icon svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  .timeline-views {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+  }
+
+  .timeline-views button {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    padding: .42rem .95rem;
+    border-radius: 7px;
+    color: var(--text-muted);
+    font-size: .86rem;
+    font-weight: 600;
+    transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .timeline-views button:hover { color: var(--text); }
+
+  .timeline-views button.is-active {
+    background: var(--card);
+    box-shadow: 0 1px 3px rgb(40 28 16 / .18), 0 0 0 1px var(--border);
+    color: var(--text);
+  }
+
+  .timeline-views small {
+    color: var(--text-subtle);
+    font-size: .7rem;
     font-variant-numeric: tabular-nums;
   }
-  .toolbar, .toolbar > div { display: flex; align-items: center; }
-  .toolbar { flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-  .toolbar button, select { min-height: 44px; padding: .5rem .9rem; background: var(--card); color: var(--text); }
-  .toolbar > div, select { border: 1px solid var(--border); border-radius: 3px; }
-  .toolbar button { min-width: 44px; }
-  .toolbar button:hover:not(:disabled), select:hover { background: var(--bg-secondary); }
-  .toolbar .modes button[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); }
-  .toolbar button:disabled { opacity: .38; }
-  select { width: min(15.5rem, 30%); text-overflow: ellipsis; }
-  .navigation { margin-left: auto; }
-  .period-picker { position: relative; display: grid; flex: 1; }
-  .period-picker select { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: pointer; }
-  .period-picker:focus-within { outline: 2px solid var(--accent); }
-  .navigation strong { min-width: 7.5rem; text-align: center; font-size: 1.1rem; }
-  .navigation button, .zoom button:not(.reset) { font-size: 1.25rem; padding: .3rem; }
-  .zoom button + button { border-left: 1px solid var(--border); }
-  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 26%); border: 1px solid var(--border); background: var(--card); }
-  .supplement { display: flex; flex-wrap: wrap; align-items: start; column-gap: 1.6rem; }
-  details { padding-block: .85rem; color: var(--text-muted); }
-  details:last-child { margin-left: auto; }
-  details[open] { flex-basis: 100%; }
-  summary { cursor: pointer; padding: .25rem 0; }
-  summary:hover, a:hover { color: var(--accent); }
-  details p { max-width: 72ch; margin-block: .6rem; }
-  .entries { margin-top: .75rem; max-height: 18rem; overflow: auto; }
-  .entries a { display: block; padding: .65rem .4rem; border-top: 1px solid var(--border); }
-  .entries span { color: var(--text); font-weight: 600; margin-right: .7rem; }
-  @media (max-width: 900px) {
-    .stage { grid-template-columns: minmax(0, 1fr); background: color-mix(in srgb, var(--bg) 65%, var(--card)); }
-    .toolbar { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .5rem; }
-    .toolbar .modes button { flex: 1; }
-    .navigation { margin-left: 0; }
-    .navigation strong { flex: 1; }
-    select { width: 100%; }
-    .zoom { justify-self: end; }
-    details { padding-block: .35rem; }
+
+  .timeline-tools {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .45rem;
   }
-  @media (max-width: 520px) {
-    .toolbar { font-size: .87rem; gap: .4rem; margin-bottom: .6rem; }
-    .toolbar button, select { padding-inline: .4rem; min-height: 42px; }
-    .toolbar button { min-width: 38px; }
-    .navigation strong { min-width: 5.5rem; font-size: .96rem; }
-    .supplement { font-size: .88rem; column-gap: 1rem; }
+
+  .timeline-search {
+    position: relative;
+    width: min(100%, 17rem);
   }
-  @media (max-width: 355px) {
-    .toolbar button { min-width: 33px; padding-inline: .2rem; }
-    .navigation strong { min-width: 5rem; font-size: .86rem; }
+
+  .timeline-search svg {
+    position: absolute;
+    top: 50%;
+    left: .65rem;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: var(--text-subtle);
+    stroke-linecap: round;
+    stroke-width: 2;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .timeline-search input {
+    width: 100%;
+    height: 2.25rem;
+    padding: 0 .75rem 0 2.1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: .88rem;
+  }
+
+  .timeline-search input:focus {
+    border-color: var(--accent);
+    outline: 2px solid color-mix(in oklab, var(--accent) 25%, transparent);
+  }
+
+  .timeline-results {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + .35rem);
+    right: 0;
+    overflow: auto;
+    width: min(24rem, 90vw);
+    max-height: min(26rem, 70vh);
+    padding: .3rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: 0 18px 40px -20px rgb(30 20 10 / .5);
+  }
+
+  .timeline-results button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: .65rem;
+    padding: .4rem .5rem;
+    border-radius: 7px;
+    text-align: left;
+  }
+
+  .timeline-results button.is-active { background: var(--bg-secondary); }
+
+  .timeline-results img,
+  .timeline-swatch {
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .timeline-results img.is-round { border-radius: 999px; }
+
+  .timeline-swatch {
+    border: 1px solid var(--chip);
+    border-left-width: 8px;
+    background: color-mix(in oklab, var(--chip) 18%, var(--card));
+  }
+
+  .timeline-results strong {
+    display: block;
+    overflow: hidden;
+    font-size: .88rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .timeline-results small {
+    display: block;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: .74rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .timeline-results span { min-width: 0; }
+
+  .timeline-body {
+    position: relative;
+    min-height: 0;
+  }
+
+  .timeline-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    cursor: grab;
+    outline: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .timeline-stage:active { cursor: grabbing; }
+
+  .timeline-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .timeline-text { pointer-events: none; }
+
+  .timeline-controls {
+    position: absolute;
+    z-index: 4;
+    top: .7rem;
+    left: .75rem;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    pointer-events: none;
+  }
+
+  .timeline-group {
+    display: flex;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--card) 88%, transparent);
+    box-shadow: 0 4px 14px -10px rgb(30 20 10 / .5);
+    pointer-events: auto;
+    backdrop-filter: blur(6px);
+  }
+
+  .timeline-group button {
+    min-width: 2.1rem;
+    height: 2.1rem;
+    padding: 0 .55rem;
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    font-weight: 600;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .timeline-group button + button { border-left: 1px solid var(--border); }
+
+  .timeline-group button:hover {
+    background: var(--bg-secondary);
+    color: var(--accent);
+  }
+
+  .timeline-group .timeline-all {
+    font-size: .76rem;
+    letter-spacing: .03em;
+  }
+
+  .timeline-range {
+    padding: .25rem .5rem;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--bg) 80%, transparent);
+    color: var(--text-muted);
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .timeline-focus {
+    display: flex;
+    pointer-events: auto;
+    align-items: center;
+    gap: .5rem;
+    padding: .25rem .3rem .25rem .7rem;
+    border: 1px solid var(--chip);
+    border-left-width: 5px;
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--card) 92%, transparent);
+    box-shadow: 0 4px 14px -10px rgb(30 20 10 / .5);
+    font-size: .84rem;
+  }
+
+  .timeline-focus span {
+    color: var(--text-subtle);
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+
+  .timeline-focus button {
+    display: grid;
+    width: 1.7rem;
+    height: 1.7rem;
+    place-items: center;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+  }
+
+  .timeline-focus button:hover {
+    background: var(--bg-secondary);
+    color: var(--accent);
+  }
+
+  .timeline-option {
+    display: flex;
+    gap: .7rem;
+    align-items: flex-start;
+    margin-top: .8rem;
+    cursor: pointer;
+  }
+
+  .timeline-option input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: .15rem;
+    accent-color: var(--accent);
+  }
+
+  .timeline-option span { display: grid; gap: .2rem; }
+  .timeline-option strong { font-size: .9rem; }
+  .timeline-option small { color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
+
+  .timeline-help {
+    position: absolute;
+    z-index: 7;
+    top: .6rem;
+    right: .75rem;
+    width: min(25rem, calc(100% - 1.5rem));
+    max-height: calc(100% - 1.2rem);
+    overflow: auto;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: 0 18px 44px -20px rgb(30 20 10 / .5);
+  }
+
+  .timeline-help h2 {
+    font-family: var(--type-display);
+    font-size: 1.35rem;
+  }
+
+  .timeline-help dl {
+    display: grid;
+    gap: .35rem .8rem;
+    margin-top: .6rem;
+    grid-template-columns: max-content 1fr;
+    font-size: .84rem;
+  }
+
+  .timeline-help dt { font-weight: 700; }
+  .timeline-help dd { color: var(--text-muted); }
+
+  .timeline-help p {
+    margin-top: .8rem;
+    color: var(--text-muted);
+    font-size: .8rem;
+    line-height: 1.45;
+  }
+
+  .timeline-help button {
+    margin-top: .8rem;
+    padding: .35rem .8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: .8rem;
+    font-weight: 600;
+  }
+
+  .timeline-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: .8rem;
+    color: var(--text-muted);
+  }
+
+  .timeline-loading a { color: var(--accent); }
+
+  .timeline-spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 2px solid var(--border);
+    border-top-color: var(--gold);
+    border-radius: 999px;
+    animation: spin 900ms linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  @media (max-width: 1100px) {
+    .timeline-bar { grid-template-columns: minmax(0, 1fr) auto; }
+    .timeline-views { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+  }
+
+  @media (max-width: 760px) {
+    .timeline-bar { gap: .5rem; padding: .45rem .6rem; }
+    .timeline-title p { display: none; }
+    .timeline-title h1 { font-size: 1.2rem; }
+    .timeline-search { width: 2.25rem; }
+    .timeline-search:focus-within { position: absolute; z-index: 3; right: 0; left: 0; width: auto; }
+    .timeline-search input { padding-right: 0; }
+    .timeline-search:not(:focus-within) input { color: transparent; }
+    .timeline-search:not(:focus-within) input::placeholder { color: transparent; }
+    .timeline-views { width: 100%; }
+    .timeline-views button { flex: 1; justify-content: center; padding: .4rem .5rem; }
+    .timeline-views small { display: none; }
+    .timeline-controls { top: .5rem; right: .5rem; left: .5rem; flex-wrap: wrap; gap: .3rem; }
+    .timeline-range { display: none; }
   }
 </style>

@@ -1,6 +1,6 @@
 # Comparateur installable et hors ligne
 
-Le comparateur est le seul îlot Svelte de la PWA. La version installée utilise ce même composant, ses styles, le sélecteur de passages et ses préférences. Il n’y a pas d’application Android/iOS à maintenir en parallèle.
+Le comparateur est l’un des deux îlots Svelte du site, avec la frise de la galerie, qui ne fait pas partie du mode hors ligne. La version installée utilise ce même composant, ses styles, le sélecteur de passages et ses préférences. Il n’y a pas d’application Android/iOS à maintenir en parallèle.
 
 ## Utilisation
 
