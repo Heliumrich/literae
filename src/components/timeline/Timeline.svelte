@@ -333,7 +333,7 @@
           <dt>Molette, pincement</dt><dd>Zoomer autour du pointeur</dd>
           <dt>Glisser</dt><dd>Se déplacer dans le temps, avec élan</dd>
           <dt>Survol d’une pile</dt><dd>La pile s’ouvre : montez et descendez pour feuilleter ses œuvres</dd>
-          <dt>Pile haute</dt><dd>Elle s’ouvre en roue : bougez le pointeur vers le haut ou le bas pour la faire tourner, près des bords elle tourne seule ; un clic sur l’œuvre du centre l’ouvre, sur une autre l’amène au centre</dd>
+          <dt>Pile haute</dt><dd>Elle s’ouvre en roue : le pointeur au-dessus de l’œuvre du centre la fait tourner vers le haut, en dessous vers le bas, d’autant plus vite qu’il s’en éloigne ; posé sur l’œuvre du centre, la roue s’arrête et un clic l’ouvre ; un clic sur une autre œuvre l’amène au centre</dd>
           <dt>Au doigt</dt><dd>Glisser sur une pile la fait tourner, avec élan ; toucher l’œuvre du centre l’ouvre</dd>
           <dt>Clic sur une œuvre</dt><dd>L’ouvrir dans la visionneuse ; son titre mène à sa notice</dd>
           <dt>Clic sur un artiste ou un mouvement</dt><dd>Voir ses œuvres sur la frise</dd>

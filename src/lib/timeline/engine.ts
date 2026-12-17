@@ -71,10 +71,10 @@ const LEAN_COMPENSATION = 0.75;
 const MIN_SPAN = 3;
 const MAX_SPAN = EXTENT.end - EXTENT.start + 200;
 const DEFAULT_ASPECT = 0.8;
-/** Pointer travel, in pixels, that turns a wheel by one work (mouse, finger). */
-const MOUSE_STEP = 14;
+/** Finger travel, in pixels, that turns a wheel by one work. */
 const TOUCH_STEP = 22;
-/** Works per second at the very edge of a wheel, where it keeps turning on its own. */
+/** Works per second turned by a pointer held just off the centre work, and at the very edge. */
+const MIN_SPEED = 1.5;
 const EDGE_SPEED = 16;
 
 const mix = (a: Rgb, b: Rgb, t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -159,8 +159,6 @@ export class TimelineEngine {
   private hoverKey = '';
   /** Large cards: wider columns, each showing its wheel with one work in large at the centre. */
   private large = false;
-  /** Last pointer position over a wheel, to turn it by the pointer's movement. */
-  private drumLast: { pile: Pile | null; y: number } = { pile: null, y: 0 };
   private rangeKey = '';
 
   // Frame.
@@ -1049,7 +1047,6 @@ export class TimelineEngine {
     this.pulled = -1;
 
     let turning = false;
-    let overDrum = false;
     for (let p = 0; p < this.piles.length; p++) {
       const pile = this.piles[p];
       if (pile.x < -card * 3 || pile.x > this.width + card * 3) {
@@ -1061,7 +1058,6 @@ export class TimelineEngine {
       if (this.large || (open && !this.fitsOpen(pile, room, card))) {
         const result = this.placeDrum(pile, p, base, room, card, open, dt);
         turning ||= result.turning;
-        overDrum ||= result.pointed;
       } else if (open) {
         pile.mode = 'natural';
         this.placeOpenPile(pile, base, room, card);
@@ -1070,7 +1066,6 @@ export class TimelineEngine {
         this.placePile(pile, base, card);
       }
     }
-    if (!overDrum) this.drumLast.pile = null;
 
     // Ease every visible node toward its place.
     const k = 1 - Math.exp(-dt * (this.reduceMotion ? 60 : 13));
@@ -1253,22 +1248,16 @@ export class TimelineEngine {
     } else if (active && inside && type !== 'touch' && !this.dragging
       && Math.abs(x - pile.x) <= pile.width / 2 + 10 && y >= top - 24 && y <= base + 6) {
       pointed = true;
-      if (this.drumLast.pile === pile) {
-        const dy = y - this.drumLast.y;
-        // Moving up reads further into the pile, as hovering higher in a stack does.
-        if (dy) {
-          pile.goal = clamp(pile.goal - dy / MOUSE_STEP, 0, n - 1);
-          input = true;
-        }
-      }
-      this.drumLast = { pile, y };
-      const zone = radius * 0.32;
-      if (y < middle - radius + zone) {
-        pile.goal = Math.min(n - 1, pile.goal + dt * EDGE_SPEED * clamp((middle - radius + zone - y) / zone, 0, 1));
-        edge = input = true;
-      } else if (y > middle + radius - zone) {
-        pile.goal = Math.max(0, pile.goal - dt * EDGE_SPEED * clamp((y - (middle + radius - zone)) / zone, 0, 1));
-        edge = input = true;
+      // The pointer steers the wheel like a lever: resting on the centre work it stays still (so
+      // it can always be clicked), above it the wheel brings the works above, below it those
+      // below, slowly next to the centre work and faster towards the edge.
+      const hold = card * 0.55;
+      const away = Math.abs(y - middle) - hold;
+      if (away > 0) {
+        const reach = clamp(away / Math.max(1, radius - hold), 0, 1);
+        const speed = MIN_SPEED + (EDGE_SPEED - MIN_SPEED) * reach * reach;
+        pile.goal = clamp(pile.goal + Math.sign(middle - y) * speed * dt, 0, n - 1);
+        edge = input = pile.goal > 0 && pile.goal < n - 1;
       }
     } else if (selected >= 0) {
       pile.goal = selected;
